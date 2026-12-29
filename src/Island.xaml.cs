@@ -19,7 +19,9 @@ internal partial class Island : Window
     readonly DispatcherTimer grace=new(){Interval=TimeSpan.FromMilliseconds(350)};
     readonly DispatcherTimer clock=new();
     readonly DispatcherTimer topology=new(){Interval=TimeSpan.FromMilliseconds(180)};
-    readonly DispatcherTimer frames=new(DispatcherPriority.Render){Interval=TimeSpan.FromMilliseconds(16)};
+    readonly MotionClock frames,playhead;
+    readonly RectangleGeometry played=new();
+    double waveWidth;
     readonly Stopwatch animation=new();
     Frame frame=Frame.Idle, start, target;
     int duration;
@@ -40,6 +42,9 @@ internal partial class Island : Window
     internal Island(App owner)
     {
         app=owner;
+        frames=new(owner);playhead=new(owner);
+        playhead.Tick+=(_,_)=>Advance();
+        IsVisibleChanged+=(_,_)=>TrackPlayback();
         InitializeComponent();skin=app.Materials.Attach(this,Shell,Rim);frames.Tick+=RenderStep;
         dwell.Tick+=(_,_)=>{dwell.Stop(); if(IsMouseOver && app.Options.Hover) Expand(true);};
         grace.Tick+=(_,_)=>{
@@ -79,6 +84,8 @@ internal partial class Island : Window
     {
         if(stopped)return;
         var p=app.Options;
+        playhead.Stop();
+        dwell.Interval=TimeSpan.FromMilliseconds(p.Dwell);
         var screen=Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==p.Monitor)??Screen.PrimaryScreen!;
         area=screen.WorkingArea;Display=screen.DeviceName;
         scale=Desktop.Scale(screen);
@@ -112,6 +119,7 @@ internal partial class Island : Window
     string TimerText()=>(app.Timer.Paused>0?"Paused  ":"Focus  ")+OpenNotch.Focus.Format(app.Seconds);
     void UpdateTime()
     {
+        TrackPlayback();
         if(!IsVisible)return;
         if(app.Timer.Active && !app.Slim && app.State.Feedback==null)Caption.Text=TimerText();
         TimerDigits.Text=app.State.Done?"Complete":OpenNotch.Focus.Format(app.Seconds);
@@ -124,6 +132,23 @@ internal partial class Island : Window
             Timeline();
         }
     }
+    void TrackPlayback()
+    {
+        if(!stopped && IsVisible && expanded && !timerPage && !app.State.Seeking && app.Song.Playing &&
+            app.Song.Length>0 && Motion.Enabled(app.Options))playhead.Start();
+        else playhead.Stop();
+    }
+    void Advance()
+    {
+        var song=app.Song;
+        if(app.State.Seeking || !song.Playing || !Motion.Enabled(app.Options)){playhead.Stop();return;}
+        double value=song.At(Environment.TickCount64);
+        if(value>=song.Length)playhead.Stop();
+        if(Math.Abs(Position.Value-value)<.0001)return;
+        Position.Value=value;
+        if(WaveLine.Data!=null)ClipWave();
+    }
+    void ClipWave()=>played.Rect=new Rect(0,0,(Card.Width-12)*Position.Value/Position.Maximum,24);
     bool timerPage;
     void SelectPanel(bool focus)
     {
@@ -145,14 +170,17 @@ internal partial class Island : Window
         bool wave=app.Options.Wave && m.Playing && m.Length>0;
         Position.Foreground=wave?Brushes.Transparent:(Brush)Resources["Accent"];
         if(!wave || !expanded || timerPage){WaveLine.Data=null;return;}
+        ClipWave();
+        if(WaveLine.Data!=null && waveWidth==Card.Width)return;
+        waveWidth=Card.Width;
         var path=new StreamGeometry();
         using(var c=path.Open()){
             c.BeginFigure(new Point(0,12),false,false);
-            double end=(Card.Width-12)*Position.Value/Position.Maximum;
+            double end=Card.Width-12;
             for(double x=1;x<=end;x++)c.LineTo(new Point(x,12+3*Math.Sin(x*.42)),true,false);
         }
         path.Freeze();
-        WaveLine.Data=path;
+        WaveLine.Clip=played;WaveLine.Data=path;
     }
     static readonly Geometry PlayingShape=Shape("M0 0 H5 V18 H0Z M10 0 H15 V18 H10Z");
     static readonly Geometry PausedShape=Shape("M2 0 L17 9 2 18Z");
@@ -242,11 +270,13 @@ internal partial class Island : Window
         if(open && (app.Slim || app.State.Hidden))return;
         expanded=open;
         target=open?(app.Options.Shallow?Frame.Low:Frame.Full):Strip?Frame.Strip:Frame.Idle;
-        if(open)UpdateTime();
+        if(open)UpdateTime();else playhead.Stop();
         EndAnimation();
         if(immediate || frame==target || app.Options.ReduceMotion || !SystemParameters.ClientAreaAnimation)
         {frame=target;PaintFrame();return;}
-        start=frame;duration=open?220:160;
+        start=frame;
+        double travel=Math.Clamp(Math.Abs(target.H-frame.H)/Math.Max(1,(app.Options.Shallow?Frame.Low.H:Frame.Full.H)-40),.12,1);
+        duration=Motion.Duration(app.Options,(open?220:160)*Math.Sqrt(travel));
         animation.Restart();
         frames.Start();
     }
@@ -258,6 +288,21 @@ internal partial class Island : Window
         PaintFrame();
     }
     void EndAnimation(){animation.Reset();frames.Stop();}
+    void PlaceArtwork(double t)
+    {
+        bool travel=t>0 && t<1 && MiniArt.Source!=null && !timerPage;
+        TravelArt.Visibility=travel?Visibility.Visible:Visibility.Collapsed;
+        MiniArt.Opacity=Art.Opacity=travel?0:1;
+        if(!travel)return;
+        // Match the two image rectangles in DIP, including the six-unit badge gutter.
+        double cover=CoverBox.Width;
+        double size=22+(cover*84/90-22)*t;
+        double left=15+((app.Options.Shallow?22:20)-15)*t;
+        double top=frame.H*.5-11-(cover*.5-2)*t;
+        TravelArt.Width=TravelArt.Height=size;
+        TravelArt.CornerRadius=new CornerRadius(6+(cover/6-6)*t);
+        TravelArt.RenderTransform=new TranslateTransform(left,top);
+    }
     void PaintFrame()
     {
         var p=app.Options;
@@ -273,11 +318,12 @@ internal partial class Island : Window
         Shell.Clip=Rim.Data=Outline.Path(outline,scale);
         ContentLayer.Width=frame.W;ContentLayer.Height=frame.H;
         ContentLayer.LayoutTransform=new ScaleTransform(zoom,zoom);
-        Rest.Opacity=Math.Clamp(1-t*3,0,1);
-        Rest.Visibility=t<.34?Visibility.Visible:Visibility.Collapsed;
-        Card.Visibility=t>.32?Visibility.Visible:Visibility.Collapsed;
-        Card.Opacity=Math.Clamp((t-.32)/.68,0,1);
-        Card.IsHitTestVisible=t>.95;
+        PlaceArtwork(t);
+        Rest.Opacity=1-Motion.Ease((t-.32)/.40);
+        Rest.Visibility=t<.72?Visibility.Visible:Visibility.Collapsed;
+        Card.Visibility=t>.52?Visibility.Visible:Visibility.Collapsed;
+        Card.Opacity=Motion.Ease((t-.52)/.43);
+        Card.IsHitTestVisible=expanded && frame.H>=Card.Height && frame.W>=Card.Width && t>.96;
         Desktop.Place(handle,b,outline);
     }
     void Play(object s,RoutedEventArgs e)=>app.Player?.Command(0);
@@ -289,7 +335,7 @@ internal partial class Island : Window
     {
         stopped=true;
         app.Changed-=UpdateCard;app.Pulse-=UpdateTime;
-        EndAnimation();clock.Stop();dwell.Stop();grace.Stop();topology.Stop();
+        EndAnimation();playhead.Stop();clock.Stop();dwell.Stop();grace.Stop();topology.Stop();
         if(Shortcut) Desktop.UnregisterHotKey(handle,1);
     }
 }

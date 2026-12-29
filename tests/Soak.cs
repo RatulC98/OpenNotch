@@ -17,7 +17,7 @@ class Soak
         if(duration<1 || duration>28800 || interval<1)return 2;
         using(var p=Process.GetProcessById(int.Parse(args[0])))
         {
-            if(p.ProcessName!="OpenNotch" || p.MainModule.FileVersionInfo.ProductVersion!="0.7.0")return 3;
+            if(p.ProcessName!="OpenNotch" || p.MainModule.FileVersionInfo.ProductVersion!="0.8.0")return 3;
             using(var log=new StreamWriter(new FileStream(args[1],FileMode.CreateNew,FileAccess.Write,FileShare.Read),new UTF8Encoding(false)))
             {
                 log.AutoFlush=true;

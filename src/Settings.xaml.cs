@@ -28,6 +28,9 @@ internal partial class Settings : Window
         app.Materials.Changed+=MaterialState;
         Themes.ItemsSource=new[]{"Mint","Iris","Amber","Contrast"};
         Scope.ItemsSource=new[]{"Own screen","All apps","As Windows"};
+        MotionSpeed.ItemsSource=new[]{"Relaxed","Normal","Quick"};
+        Pacing.ItemsSource=new[]{"Fluid","Balanced","Power saver"};
+        Dwell.ItemsSource=new[]{"150 ms","180 ms"};
         Speed.ItemsSource=new[]{"Slow","Normal","Fast","Instant"};
         Edge.ItemsSource=new[]{"Bottom","Left","Right"};
         ResetPage.Visibility=Visibility.Collapsed;
@@ -80,6 +83,8 @@ internal partial class Settings : Window
         Themes.SelectedItem=p.Theme;Policy.SelectedItem=p.Fullscreen;
         Range();
         Offset.Value=p.Offset; Inset.Value=p.Inset;
+        Dwell.SelectedIndex=p.Dwell==150?0:1;
+        MotionSpeed.SelectedItem=p.MotionSpeed;Pacing.SelectedItem=p.Pacing;Liquid.IsChecked=p.LiquidOpening;
         Hover.IsChecked=p.Hover;Reduced.IsChecked=p.ReduceMotion;
         Attached.IsChecked=p.Attached;Inset.IsEnabled=!p.Attached;
         Overall.Value=p.Scale;ExpandedSize.Value=p.OpenScale;Roundness.Value=p.Corners;
@@ -213,6 +218,8 @@ internal partial class Settings : Window
             Attached=Attached.IsChecked==true, Scale=(int)Overall.Value,OpenScale=(int)ExpandedSize.Value,
             Corners=(int)Roundness.Value,Shallow=Shallow.IsChecked==true,Tinted=Tinted.IsChecked==true,
             Material=SurfaceChoice.SelectedItem as string??"Solid",Blur=(int)Frost.Value,
+            MotionSpeed=MotionSpeed.SelectedItem as string??"Normal",Pacing=Pacing.SelectedItem as string??"Balanced",
+            Dwell=Dwell.SelectedIndex==0?150:180,LiquidOpening=Liquid.IsChecked==true,
             Wave=Wave.IsChecked==true,Tabular=Tabular.IsChecked==true
         });
         UpdatePreview();
@@ -223,7 +230,7 @@ internal partial class Settings : Window
     {
         bool motion=!app.Options.ReduceMotion && SystemParameters.ClientAreaAnimation;
         Extras.IsEnabled=!b.Minimal;
-        Dock.IsEnabled=motion;
+        Liquid.IsEnabled=MotionSpeed.IsEnabled=Pacing.IsEnabled=Dock.IsEnabled=motion;
         Magnify.IsEnabled=motion&&b.Dock;
         Scene.Show(b with{Dock=motion&&b.Dock},sampleHover);
     }
@@ -274,9 +281,9 @@ internal partial class Settings : Window
     void Reset(object s,RoutedEventArgs e)
     {
         var p=app.Options;
-        if(TaskbarTab.IsSelected)app.SaveBar(new());
-        else if(AccessibilityTab.IsSelected)app.Apply(p with{ReduceMotion=false,Tabular=true});
-        else if(IslandTab.IsSelected)app.Apply(p with{Monitor="",Offset=0,Inset=8,Hover=true,Compact=false,Fullscreen="Hide",Hidden=false,Attached=false});
+        if(TaskbarTab.IsSelected)app.Apply(p with{Bar=new(),LiquidOpening=true});
+        else if(AccessibilityTab.IsSelected)app.Apply(p with{ReduceMotion=false,Tabular=true,MotionSpeed="Normal",Pacing="Balanced"});
+        else if(IslandTab.IsSelected)app.Apply(p with{Monitor="",Offset=0,Inset=8,Hover=true,Dwell=180,Compact=false,Fullscreen="Hide",Hidden=false,Attached=false});
         else if(AppearanceTab.IsSelected)app.Apply(p with{Theme="Mint",Material="Solid",Blur=50,Scale=100,OpenScale=100,Corners=100,Shallow=false,Tinted=false,Wave=false});
         LoadValues();
     }

@@ -16,7 +16,7 @@ internal readonly record struct BarLayout(Rect Area,string Edge,double Dpi,bool 
     internal static BarLayout Create(Rect area,string edge,double dpi,bool floating,Rect island)
     {
         // Keep the strip contiguous when the island is offset all the way to a side.
-        int depth=(int)Math.Ceiling(68*dpi);
+        int depth=(int)Math.Ceiling(96*dpi);
         var band=edge switch {
             "Left"=>new Rect(area.Left,area.Top,depth,area.Height),
             "Right"=>new Rect(area.Right-depth,area.Top,depth,area.Height),
@@ -30,12 +30,12 @@ internal readonly record struct BarLayout(Rect Area,string Edge,double Dpi,bool 
         }
         return new(area,edge,dpi,floating);
     }
-    internal Box Place(int count)
+    internal Box Place(int count,double extra=0,double lift=0)
     {
         double dpi=Dpi;
         int Px(double value)=>(int)Math.Round(value*dpi);
-        int length=Math.Min(Side?Area.Height:Area.Width,Px(44*count+32));
-        int depth=Math.Min(Side?Area.Width:Area.Height,Px(52));
+        int length=Math.Min(Side?Area.Height:Area.Width,Px(44*count+32+extra));
+        int depth=Math.Min(Side?Area.Width:Area.Height,Px(52+lift));
         int gap=Floating?Px(7):0;
         int x=Edge=="Left"?Area.Left+gap:Edge=="Right"?Area.Right-gap-depth:Area.Left+(Area.Width-length)/2;
         int y=Side?Area.Top+(Area.Height-length)/2:Area.Bottom-depth-gap;

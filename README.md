@@ -1,7 +1,7 @@
-# OpenNotch 0.7.0
+# OpenNotch 0.8.0
 
-Windows x64 · Phase 7 pilot
-[Liquid Glass and Acrylic](preview/phase7.md) · [Companion taskbar](preview/phase6.md) · [Phase 5 visual review](preview/phase5.md) · [Phase 4 performance report](Performance.html)  ·  [Playback](preview/settings.png)  ·  [Appearance](preview/appearance.png)  ·  [System](preview/system.png)
+Windows x64 · Phase 8 pilot
+[Dock and Liquid Opening](preview/phase8.md) · [Liquid Glass and Acrylic](preview/phase7.md) · [Companion taskbar](preview/phase6.md) · [Phase 5 visual review](preview/phase5.md) · [Phase 4 performance report](Performance.html)  ·  [Playback](preview/settings.png)  ·  [Appearance](preview/appearance.png)  ·  [System](preview/system.png)
 
 [Roadmap for Phases 5–9](docs/NotchPixel-build-plan.md) · [UI study and motion measurements](docs/NotchPixel-UI-study.md)
 
@@ -14,13 +14,13 @@ For an upgrade, quit the old instance from the tray and extract the new ZIP into
 ## Controls
 
 - **Ctrl+Alt+N** opens settings when the shortcut is available. Right-click the island, left-click the tray icon or launch the program again for other ways in. Escape and Done close settings. Right-click the tray icon to hide, restore or quit.
-- The clock defaults to the top center. When NotchPixel is running on first launch, OpenNotch shifts 390 DIP to the right. Island → Center and attach to top applies the centered preset. Hover for 180 ms or click to open the island. Move away or click its chevron to collapse.
+- The clock defaults to the top center. When NotchPixel is running on first launch, OpenNotch shifts 390 DIP to the right. Island → Center and attach to top applies the centered preset. Hover for 180 ms by default (150 ms optional) or click to open the island. Move away or click its chevron to collapse.
 - **Playback** follows the current Windows player or pins a selected source while connected. Unsupported controls are disabled. The full-width timeline seeks and the centered volume slider changes the default audio output volume. The speaker toggles mute. Track art falls back to the original mountain illustration. OpenNotch does not record audio.
 - **Focus timer** offers presets from 1 to 120 minutes. The default is 25 minutes. Start, pause, resume or reset in Playback. The clock button on the expanded island opens the focus panel to start, pause, reset or dismiss the timer. A running timer uses a UTC deadline across sleep and restarts. Completion waits for an active seek and is cleared when hidden. Timer notifications are visual.
 - **Ctrl+F** filters settings pages. Reset page affects the selected customization page only. The app migrates older preferences on load. Solid remains the default.
 - **Taskbar → Enable desktop taskbar** turns on the optional companion. The sample remains available when the companion is off. The Windows taskbar stays accessible. See [companion controls and limitations](preview/phase6.md).
 - **Appearance** controls overall and expanded scale, corner rounding, accent, shallow layout, album tint and wave progress. Album tint uses cover colors. Choose Solid, Acrylic or experimental Glass.
-- **Accessibility** includes fixed-width digits and reduced motion, which also disables preview magnification.
+- **Accessibility** offers fixed-width digits, animation speed, frame pacing and reduced motion. Windows animation preferences also apply.
 - **Island** sets display, attachment, offset, floating gap, hover and visibility. Fullscreen apps default to Hide on the selected display. Slim leaves a small clock, and Show keeps the island available. Hiding or locking clears media previews and releases the current player pin.
 - **System** shows local health information and provides Refresh and Reconnect devices. Startup is off by default. Only explicit interaction enables it. Portable startup uses the current user's Run entry named OpenNotch. The MSIX uses its declared Windows startup task. An existing startup entry owned by a different location is left alone.
 
@@ -29,6 +29,17 @@ For an upgrade, quit the old instance from the tray and extract the new ZIP into
 Preferences and timer state are kept in `%LOCALAPPDATA%\OpenNotch` for portable builds. Windows may redirect packaged app data. Writes flush a staging file before replacement. Valid backups are tried when a file cannot be read. Preferences are saved after a short delay and on exit. Recovery mode opens settings with media and audio providers paused if the previous startup was interrupted or an unhandled exception was recorded. Use Reconnect devices to resume. Page resets preserve your timer and login selection.
 
 System diagnostics are local. No telemetry service, camera, microphone, clipboard, network account or administrator permission is required by the portable overlay. The performance tools in tests are separate from the shipping executable. They log counters without media titles, artwork or window names. The media thumbnail reader limits encoded input to 4 MiB and retains a detached 168 × 168 image. Rapid media events are coalesced. Obsolete requests are canceled.
+
+## Motion
+
+![Magnified companion bar](preview/phase8/dock-Bottom.png)
+
+- **Taskbar → Magnify nearby icons on hover** turns on distance-based dock magnification. Try 140% first. The companion needs to be enabled for the effect on the desktop.
+- **Taskbar → Liquid Opening** controls the companion’s quick actions, app context menus and overflow. Right-click Start to try it. A normal click still invokes Windows Start. Use arrows and Enter in a menu, or Escape to close.
+- **Accessibility** separates Relaxed, Normal and Quick from the taskbar’s own hide speed. Fluid follows WPF rendering, Balanced caps updates on battery, and Power saver limits motion to 30 updates per second. Reduce motion disables magnification and makes transitions instant.
+- **Island → Hover delay** is independent of animation speed. The playback timeline now moves between media updates while visible and yields to pointer seeking.
+
+[Motion frames and testing notes](preview/phase8.md) · [Interactive local replay](preview/Motion.html)
 
 ## Liquid Glass and Acrylic
 
@@ -69,8 +80,8 @@ The **unsigned MSIX** is a Windows 11 lab package with a distinct unsigned ident
 
 - **tests/Run.ps1** runs on an unlocked Windows desktop. It uses its own temporary preferences and test windows. It tests backup and recovery logic, deterministic event routing, hit areas, focus and accessibility names. It uses Windows Graphics Capture on a generated checkerboard window and the test island. It launches and closes a second disposable test window to check the companion and briefly changes foreground focus. It opens the Windows media manager, selects available sources internally and queries the default output without issuing transport or audio changes. It then runs 1,000 accelerated offscreen cycles and 100 normal-duration motion cycles. Results and synthetic previews go to src/bin/smoke.
 - **tests/Measure.ps1** accepts -ProcessId and -Output for the running release. By default it samples every 10 seconds for a 5-minute warm-up followed by 10 minutes of measurement. It does not forcibly trim memory or trigger garbage collection.
-- **tests/Soak.cs** is an optional separate .NET Framework counter sampler. Compile with the Windows Framework64 v4.0.30319 C# compiler. Run the resulting program with four arguments in order, the 0.7.0 process ID, a new CSV filename, duration in seconds up to 28800 and sampling interval in seconds. It stops on process exit or at the deadline. A final row marked Complete indicates that the period finished. It is not installed at sign-in.
-- See [Phase 7 checks](preview/phase7/checks.txt), [Phase 6 checks](preview/phase6/checks.txt), [Phase 5 checks](preview/phase5/checks.txt), [stress samples](preview/phase5/stress.csv) and [motion samples](preview/phase5/motion.csv). The previews use synthetic track information. The test process deliberately does not register a second global shortcut.
+- **tests/Soak.cs** is an optional separate .NET Framework counter sampler. Compile with the Windows Framework64 v4.0.30319 C# compiler. Run the resulting program with four arguments in order, the 0.8.0 process ID, a new CSV filename, duration in seconds up to 28800 and sampling interval in seconds. It stops on process exit or at the deadline. A final row marked Complete indicates that the period finished. It is not installed at sign-in.
+- See [Phase 8 checks](preview/phase8/checks.txt), [Phase 7 checks](preview/phase7/checks.txt), [Phase 6 checks](preview/phase6/checks.txt), [Phase 5 checks](preview/phase5/checks.txt), [stress samples](preview/phase5/stress.csv) and [motion samples](preview/phase5/motion.csv). The previews use synthetic track information. The test process deliberately does not register a second global shortcut.
 
 Run `./tests/Report.ps1` to regenerate the historical 0.4 Performance.html from the included idle, media, motion and stress samples. The live endurance log stays in the workspace outside source snapshots.
 

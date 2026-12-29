@@ -5,14 +5,17 @@ namespace OpenNotch;
 
 public record Preferences(string Monitor = "", int Offset = 0, int Inset = 8,
     bool Hover = true, bool ReduceMotion = false, bool Hidden = false,
-    string Theme = "Mint", bool Compact = false,string Fullscreen="Hide",int Schema=5,
+    string Theme = "Mint", bool Compact = false,string Fullscreen="Hide",int Schema=6,
     bool Attached=false, int Scale=100, int OpenScale=100, int Corners=100,
     bool Tabular=true, bool Shallow=false, bool Tinted=false, bool Wave=false, BarPreview? Bar=null,
-    bool BarEnabled=false, string[]? Pins=null, string Material="Solid",int Blur=50)
+    bool BarEnabled=false, string[]? Pins=null, string Material="Solid",int Blur=50,
+    string MotionSpeed="Normal",string Pacing="Balanced",int Dwell=180,bool LiquidOpening=true)
 {
     public Preferences Valid() => this with {
-        Fullscreen=Fullscreen is "Show" or "Slim"?Fullscreen:"Hide", Schema=5,
+        Fullscreen=Fullscreen is "Show" or "Slim"?Fullscreen:"Hide", Schema=6,
         Material=Material is "Acrylic" or "Glass"?Material:"Solid", Blur=Math.Clamp(Blur,0,100),
+        MotionSpeed=MotionSpeed is "Quick" or "Relaxed"?MotionSpeed:"Normal",
+        Pacing=Pacing is "Fluid" or "Power saver"?Pacing:"Balanced", Dwell=Dwell==150?150:180,
         Pins=Pins is {Length:>0}?Pins.Where(BarTasks.CanPin).Distinct(StringComparer.OrdinalIgnoreCase).Take(16).ToArray():null,
         Scale=Math.Clamp(Scale,80,150), OpenScale=Math.Clamp(OpenScale,85,135),
         Corners=Math.Clamp(Corners,25,125), Bar=Bar?.Valid(), Monitor = Monitor ?? "", Offset = Math.Clamp(Offset,-8192,8192),

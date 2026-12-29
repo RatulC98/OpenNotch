@@ -26,7 +26,8 @@ internal partial class CompanionBar : Window,IDisposable
     BarPreview config=new();
     TaskGroup[] groups=[];
     WindowChooser? chooser;
-    ContextMenu? menu;
+    LiquidMenu? menu;
+    internal LiquidMenu? Flyout=>menu;
     Button? pending;
     Box bounds;
     bool blocked=true,primary,disposed,keyboard;
@@ -51,6 +52,7 @@ internal partial class CompanionBar : Window,IDisposable
                 if(!Dispatcher.HasShutdownStarted && app.Options.BarEnabled)Disable();
             });
         };
+        InitDock();
         watch.Tick+=(_,_)=>Watch();
         hover.Tick+=(_,_)=>{
             hover.Stop();
@@ -78,16 +80,17 @@ internal partial class CompanionBar : Window,IDisposable
     internal void Update(BarLayout area,BarPreview p,bool main,TaskGroup[] items,bool suppressed)
     {
         if(disposed)return;
+        if(!Motion.Enabled(app.Options) && (gain!=0 || spread!=0 || DockMoving))ResetDock();
         bool changed=layout!=area || config!=p || primary!=main || groups.Length!=items.Length ||
             groups.Where((g,i)=>g.Key!=items[i].Key||g.Pinned!=items[i].Pinned||!g.Windows.SequenceEqual(items[i].Windows)).Any();
         bool resume=blocked;
         blocked=suppressed;
-        if(blocked){if(!resume){Dismiss();Finish(false);watch.Stop();}return;}
+        if(blocked){if(!resume){Dismiss(true);Finish(false);watch.Stop();}return;}
         // Keep an open chooser stable while unrelated apps change titles.
         if(changed && !resume && layout==area && config==p && primary==main &&
             (menu!=null || chooser!=null && chooser.Group.Windows.All(BarTasks.Alive)))return;
         if(changed || resume){
-            Dismiss();
+            Dismiss(true);ResetDock();
             layout=area;config=p;primary=main;groups=items;
             Build();
             if(keyboard && Row.Children.Count>0)Row.Children[0].Focus();
@@ -142,17 +145,17 @@ internal partial class CompanionBar : Window,IDisposable
     }
     void Place()
     {
-        bounds=layout.Place(Row.Children.Count);
+        bounds=layout.Place(Row.Children.Count,gain*112+spread,gain*44);
         Width=bounds.Width/layout.Dpi;Height=bounds.Height/layout.Dpi;
         var points=layout.OutlinePoints(bounds);
         Rim.Data=Face.Clip=Outline.Path(points,layout.Dpi);
         Desktop.Place(handle,bounds,points);
     }
-    internal void Dismiss()
+    internal void Dismiss(bool immediate=false)
     {
         hover.Stop();pending=null;
         chooser?.Close();
-        if(menu!=null)menu.IsOpen=false;
+        menu?.Dismiss(immediate);
     }
     void Disable()=>app.Apply(app.Options with{BarEnabled=false});
     void Settings()=>app.OpenTaskbarSettings();
@@ -161,25 +164,28 @@ internal partial class CompanionBar : Window,IDisposable
         try{action();}
         catch(Exception){app.Send(Signal.Problem,"Action unavailable");}
     }
-    void OpenMenu(FrameworkElement anchor,List<(string,Action)> commands)
+    internal void OpenMenu(FrameworkElement anchor,List<(string,Action)> commands,bool overflow=false)
     {
-        Dismiss();
-        var popup=new ContextMenu{PlacementTarget=anchor};
-        foreach(var (text,action) in commands){
-            var item=new MenuItem{Header=text};
-            item.Click+=(_,_)=>Run(action);
-            popup.Items.Add(item);
-        }
-        popup.Closed+=(_,_)=>{if(menu==popup)menu=null;};
-        menu=popup;watch.Start();popup.IsOpen=true;
+        if(commands.Count==0 || disposed || blocked)return;
+        Dismiss(true);
+        if(overflow)Spread(true);
+        var popup=new LiquidMenu(this,app,layout,bounds,anchor,commands,Run);
+        popup.Closed+=(_,_)=>{
+            if(menu!=popup)return;
+            menu=null;Spread(false);
+        };
+        menu=popup;watch.Start();popup.Show();
     }
+    internal void QuickActions(FrameworkElement anchor)=>OpenMenu(anchor,
+        [("Windows Start",()=>BarTasks.ShellKey(false)),("Playback and timer",app.OpenSettings),
+        ("Taskbar settings",Settings),("Disable companion",Disable)]);
     internal void Choose(TaskGroup g,FrameworkElement button,bool activate)
     {
         if(!IsVisible || g.Windows.Length==0 || !g.Windows.All(BarTasks.Alive))return;
         if(chooser?.Group!=g){
             Dismiss();
             var view=new WindowChooser(this,g,button,layout);
-            view.Closed+=(_,_)=>{if(chooser==view){chooser=null;previewAnchor=null;}};
+            view.Closed+=(_,_)=>{if(chooser==view){chooser=null;previewAnchor=null;if(!IsMouseOver)RelaxDock();}};
             previewAnchor=button as Button;
             chooser=view;watch.Start();view.Show();
         }
@@ -301,7 +307,7 @@ internal partial class CompanionBar : Window,IDisposable
                         if(BarTasks.CanPin(g.Key))actions.Add(((g.Pinned?"Unpin ":"Pin ")+g.Name,()=>Pin(g)));
                     }else actions.Add((item.Label,()=>item.Click(button)));
                 }
-                OpenMenu(button,actions);
+                OpenMenu(button,actions,true);
             }));
         }
         foreach(var item in items){
@@ -314,6 +320,10 @@ internal partial class CompanionBar : Window,IDisposable
             if(item.Label=="Sound settings" && item.Group==null)
                 button.PreviewMouseWheel+=(_,e)=>{if(app.Sound is {Ready:true} audio)audio.Set(audio.Level+Math.Sign(e.Delta)*2);e.Handled=true;};
             button.Click+=(_,_)=>Run(()=>item.Click(button));
+            if(item.Label=="Start" && item.Group==null){
+                button.PreviewMouseRightButtonUp+=(_,e)=>{e.Handled=true;QuickActions(button);};
+                button.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Apps || e.Key==Key.F10 && Keyboard.Modifiers==ModifierKeys.Shift){e.Handled=true;QuickActions(button);}};
+            }
             if(item.Group is {} g){
                 button.MouseEnter+=(_,_)=>{
                     if(config.Thumbnails && g.Windows.Length>0){pending=button;hover.Stop();hover.Start();}
@@ -348,6 +358,6 @@ internal partial class CompanionBar : Window,IDisposable
     {
         if(disposed)return;
         disposed=true;
-        watch.Stop();hover.Stop();fade.Stop();Dismiss();Close();
+        watch.Stop();hover.Stop();fade.Stop();Dismiss(true);Close();
     }
 }

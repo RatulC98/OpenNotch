@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenNotch · Motion study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1017;color:#f1f4f8;font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{width:min(920px,94vw);margin:4vh auto}h1{font-weight:600;letter-spacing:-1.4px;margin:6px 0 16px;font-size:clamp(26px,4vw,40px)}
+small{color:#89f5d4;letter-spacing:2px;font-weight:600}header,footer,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}
+button{border:1px solid #384151;border-radius:9px;font:inherit;color:inherit;cursor:pointer;padding:7px 15px;background:#1b2330}
+button:hover{border-color:#8df2d8}button[aria-pressed=true],#play{background:#93f5d8;color:#111923;font-weight:600}
+#view{display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 68% 28%,#f7c7a8 0%,transparent 33%),radial-gradient(ellipse at 28% 64%,#7edbd8 0%,transparent 50%),linear-gradient(40deg,#375295,#9386d0 65%,#373b70);height:clamp(330px,56vh,650px);border-radius:20px;margin:14px 0 18px}
+#frames{background-size:600% 600%;background-repeat:no-repeat;flex:none}footer input{flex:1;min-width:90px;accent-color:#8af5d4}output{min-width:64px;font-variant-numeric:tabular-nums;text-align:right}
+p{color:#afbdd1;font-size:14px}nav button{padding:6px 12px}
+</style>
+<main>
+<small>OPENNOTCH &nbsp; / &nbsp; 0.8</small>
+<header><h1>Dock and Liquid Opening</h1><nav aria-label="Taskbar edge"><button>Bottom</button><button>Left</button><button>Right</button></nav></header>
+<div id="view"><div id="frames" role="img" aria-label="OpenNotch bar magnifying icons and opening the quick actions menu"></div></div>
+<footer><button id="play">Play</button><button id="reverse">Reverse</button><input id="seek" aria-label="Animation frame" type="range" min="0" max="35" value="0"><output id="number"></output></footer>
+<p>Move the slider to inspect the rounded corners, icon spacing and connection to the Start button. These 36 frames use the actual OpenNotch controls with sample content. Playback is slowed for inspection.</p>
+</main>
+<script>
+const images={Bottom:"phase8/motion-Bottom.png",Left:"phase8/motion-Left.png",Right:"phase8/motion-Right.png"};
+const get=id=>document.getElementById(id),view=get("view"),frames=get("frames"),slider=get("seek"),play=get("play");
+const buttons=[...document.querySelectorAll("nav button")];
+let side="Bottom",direction=1,playing=false,last=0,frame=0;
+function resize(){
+ const bottom=side==="Bottom",w=bottom?668:398,h=bottom?304:624;
+ const scale=Math.min(1.4,view.clientWidth/w,view.clientHeight/h);
+ frames.style.width=w*scale+"px";frames.style.height=h*scale+"px";
+ view.style.justifyContent=bottom?"center":side==="Left"?"start":"end";
+ view.style.alignItems=bottom?"end":"center";
+}
+function paint(i){
+ frame=i;slider.value=i;
+ frames.style.backgroundPosition=(i%6)*20+"% "+Math.floor(i/6)*20+"%";
+ get("number").textContent=(i+1)+" / 36";
+}
+function edge(b){
+ side=b.textContent;buttons.forEach(n=>n.setAttribute("aria-pressed",String(n===b)));
+ frames.style.backgroundImage="url("+images[side]+")";resize();paint(frame);
+}
+function run(on){
+ playing=on;play.textContent=on?"Pause":"Play";
+ if(on){last=performance.now();requestAnimationFrame(tick);}
+}
+function tick(t){
+ if(!playing)return;
+ if(t-last>=48){
+  if(frame+direction<0||frame+direction>35){direction*=-1;last=t+640;}
+  else{paint(frame+direction);last=t;}
+ }
+ requestAnimationFrame(tick);
+}
+buttons.forEach(b=>b.onclick=()=>edge(b));
+play.onclick=()=>run(!playing);
+slider.oninput=()=>{run(false);paint(+slider.value)};
+get("reverse").onclick=()=>{direction*=-1;if(!playing)run(true)};
+window.addEventListener("resize",resize);
+edge(buttons[0]);
+if(matchMedia("(prefers-reduced-motion: reduce)").matches)paint(35);else run(true);
+</script>
+</html>

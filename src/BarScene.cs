@@ -10,10 +10,38 @@ public sealed class BarScene : FrameworkElement
 {
     BarPreview bar=new();
     bool hover;
+    MotionClock? clock;
+    long start;
+    double from,zoom,target;
+    int duration;
+    public BarScene()
+    {
+        IsVisibleChanged+=(_,_)=>{if(!IsVisible){clock?.Stop();zoom=target;}};
+    }
+    void Step(object? sender,EventArgs e)
+    {
+        double t=System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds/duration;
+        zoom=from+(target-from)*Motion.Ease(t);
+        if(t>=1){clock?.Stop();zoom=target;}
+        InvalidateVisual();
+    }
     internal void Show(BarPreview options,bool sample)
     {
         bar=options;
         hover=sample;
+        var app=(App)Application.Current;
+        double next=hover&&bar.Dock?bar.Magnification/100d-1:0;
+        if(next!=target || !Motion.Enabled(app.Options)){
+            clock?.Stop();
+            from=zoom;target=next;
+            duration=Motion.Duration(app.Options,190);
+            if(duration==0 || !IsVisible)zoom=target;
+            else{
+                if(clock==null){clock=new MotionClock(app);clock.Tick+=Step;}
+                start=System.Diagnostics.Stopwatch.GetTimestamp();
+                clock.Start();
+            }
+        }
         InvalidateVisual();
     }
     static SolidColorBrush Ink(string hex)
@@ -54,8 +82,7 @@ public sealed class BarScene : FrameworkElement
             bool side=bar.Edge!="Bottom";
             double space=side?h:w;
             bool tray=!bar.Minimal&&!secondary;
-            bool dock=hover&&bar.Dock;
-            double extra=dock?24*(bar.Magnification/100d-1):0;
+            double extra=76*zoom;
             double length=190+extra+(bar.Minimal?0:(bar.Music?42:0)+(bar.Timer?46:0)+(bar.Battery?40:0))
                 +(tray?(bar.Sound?36:0)+(bar.Network?36:0)+(bar.Notices?36:0)+(bar.Clock?48:0):0);
             double ratio=Math.Min(Math.Min(1,(space-12)/length),side?w/206:(h-9)/158);
@@ -76,8 +103,10 @@ public sealed class BarScene : FrameworkElement
                 string[] glyphs=["\uE782","\uE8B7","\uE774","\uE8D6","\uE91B"];
                 for(int i=0;i<5;i++){
                     bool selected=i==2;
-                    double size=22+(selected?extra:0);
-                    if(selected)pos+=extra/2;
+                    double d=32*(i-2);
+                    double size=22*(1+zoom*Math.Max(0,1-Math.Abs(d)/64));
+                    double shift=Motion.Warp(d,0,zoom*.68)-d;
+                    pos+=shift+extra/2;
                     double u=side?0:pos,v=side?pos:0;
                     Tile(u,v,size,icons[i]);
                     if(i==0){
@@ -98,10 +127,11 @@ public sealed class BarScene : FrameworkElement
                                 for(int j=0;j<3;j++)c.DrawRectangle(dark,null,new Rect(px-10,py-4+j*9,52-j*7,4));
                             }
                         }
-                        pos+=extra/2;
                     }
+                    pos-=shift+extra/2;
                     pos+=32;
                 }
+                pos+=extra;
                 void Detail(string text,double advance,bool symbol=false)
                 {
                     Text(text,side?0:pos,side?pos:0,symbol?16:11,Brushes.White,symbol);

@@ -106,7 +106,7 @@ internal static class Smoke
         Assert(!Directory.EnumerateFiles(Store.Root,"*.tmp").Any(),"No temporary preferences left after save");
         File.WriteAllText(preferences,"""{"Schema":2,"Offset":-71,"Inset":16,"Monitor":"DISPLAY2","Hover":false,"ReduceMotion":true,"Theme":"Amber","Fullscreen":"Slim","Compact":true}""");
         var migrated=Preferences.Load(new());
-        Assert(migrated==new Preferences("DISPLAY2",-71,16,false,true,false,"Amber",true,"Slim",5),"0.4 fixture retains placement, hover, motion and accent");
+        Assert(migrated==new Preferences("DISPLAY2",-71,16,false,true,false,"Amber",true,"Slim",6),"0.4 fixture retains placement, hover, motion and accent");
         var revised=migrated with{Bar=new BarPreview("Right",Dock:true),Attached=true,Wave=true,Scale=125};
         revised.Save();
         Assert(Preferences.Load(new())==revised,"Phase 5 preferences round-trip");
@@ -153,6 +153,150 @@ internal static class Smoke
         Assert(new SongInfo(Playing:true,Position:1,Length:4,Rate:2,Stamp:1000).At(2000)==3,"Timeline interpolation follows playback rate");
         var fallback=state.Reduce(Signal.GraphicsError,500);
         Assert(fallback.Software && fallback==fallback.Reduce(Signal.GraphicsError,501),"Single renderer fallback per process");
+    }
+    // Render the actual controls at reproducible progress values. Never read desktop pixels.
+    static void Storyboard(CompanionBar bar,LiquidMenu menu,string edge)
+    {
+        bool side=edge!="Bottom";
+        int w=side?398:668,h=side?624:304;
+        var sheet=new RenderTargetBitmap(w*6,h*6,96,96,PixelFormats.Pbgra32);
+        var visual=new DrawingVisual();
+        var anchor=(FrameworkElement)bar.Row.Children[0];
+        using(var c=visual.RenderOpen()){
+            for(int i=0;i<36;i++){
+                bar.SampleDock(Motion.Ease(Math.Min(1,i/12d)));
+                bar.UpdateLayout();
+                menu.Paint(Motion.Ease(Math.Max(0,i-13)/22d));menu.UpdateLayout();
+                double x=side?(edge=="Left"?0:w-bar.Width):(w-bar.Width)/2;
+                double y=side?(h-bar.Height)/2:h-bar.Height;
+                var point=anchor.TranslatePoint(new Point(anchor.ActualWidth/2,anchor.ActualHeight/2),bar);
+                c.PushTransform(new TranslateTransform(i%6*w,i/6*h));
+                void Draw(Window window,double left,double top){
+                    var frame=new RenderTargetBitmap((int)Math.Round(window.Width),(int)Math.Round(window.Height),96,96,PixelFormats.Pbgra32);
+                    frame.Render(window);
+                    c.DrawImage(frame,new Rect(left,top,window.Width,window.Height));
+                }
+                Draw(bar,x,y);
+                if(i>=13){
+                    double mx=side?(edge=="Left"?bar.Width:x-menu.Width):x+point.X-menu.Width/2;
+                    double my=side?y+point.Y-menu.Height/2:y-menu.Height;
+                    Draw(menu,mx,my);
+                }
+                c.Pop();
+            }
+        }
+        sheet.Render(visual);
+        var encoder=new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(sheet));
+        using var output=File.Create("motion-"+edge+".png");
+        encoder.Save(output);
+    }
+    static async Task PhaseEight(App app)
+    {
+        var saved=app.Options;
+        var screen=Screen.PrimaryScreen!;
+        var area=screen.WorkingArea;
+        double dpi=Desktop.Scale(screen);
+        var p=saved with{ReduceMotion=false,MotionSpeed="Normal",LiquidOpening=true};
+        app.Options=p;
+        Assert(Motion.Cap("Balanced",true)==45 && Motion.Cap("Balanced",false)==0 &&
+            Motion.Cap("Fluid",true)==0 && Motion.Cap("Power saver",false)==30,"Frame pacing policy");
+        Assert(Motion.Duration(p with{ReduceMotion=true},220)==0,"Reduced motion skips interpolation");
+        if(Motion.Enabled(p)){
+            Assert(Motion.Duration(p with{MotionSpeed="Quick"},220)==147 && Motion.Duration(p,160)==160 &&
+                Motion.Duration(p with{MotionSpeed="Relaxed"},220)==297,"Independent transition timings");
+        }
+        for(int x=-240;x<=240;x++){
+            double a=Motion.Warp(x-22,x,.75),b=Motion.Warp(x+22,x,.75);
+            if(a>=x||b<=x||b-a<73)throw new Exception("Dock geometry drift");
+        }
+        Assert(true,"Dock intervals contain their pointer across 481 positions");
+        foreach(int hz in new[]{60,120}){
+            double previous=0;
+            for(int i=0;i<=Math.Ceiling(hz*.22);i++){
+                var frame=Frame.Strip.Toward(Frame.Full,i/(hz*.22));
+                if(frame.W<previous || frame.W>Frame.Full.W)throw new Exception("Non-monotone expansion");
+                previous=frame.W;
+            }
+            Assert(previous==Frame.Full.W,$"Synthetic {hz} Hz timeline ends exactly on expanded bounds");
+        }
+        var oldPreview=app.Preview;
+        var art=new DrawingImage(new GeometryDrawing(new LinearGradientBrush(Colors.Salmon,Colors.MediumPurple,50),
+            null,new RectangleGeometry(new Rect(0,0,84,84))));
+        app.Preview=new SongInfo("Horizon","Ocean drive",true,true,true,true,true,12,60,1,Environment.TickCount64,art);
+        app.Apply(p with{Dwell=150,Wave=true,Compact=true});
+        var island=app.Surface;
+        island.Expand(false,true);island.Expand(true);
+        await Task.Delay(330);
+        double first=island.Position.Value;
+        await Task.Delay(150);
+        if(Motion.Enabled(p))Assert(island.Position.Value>first && island.Following,"Visible playhead follows the session timestamp");
+        app.Send(Signal.SeekStart);double held=island.Position.Value;await Task.Delay(100);
+        Assert(!island.Following && held==island.Position.Value,"Pointer seek owns the playhead");
+        app.Send(Signal.SeekEnd);
+        app.Preview=app.Preview with{Playing=false};
+        app.Notify();
+        Assert(!island.Following && island.WaveLine.Data==null,"Paused wave is flat with no playhead ticks");
+        island.Expand(false,true);
+        Assert(!island.Following && !island.Animating,"Collapsed island has no motion subscription");
+        app.Preview=oldPreview;
+        app.Apply(p);
+        if(!Environment.GetCommandLineArgs().Contains("--phase8"))island.Hide();
+        using var bar=new CompanionBar(app);
+        foreach(string edge in new[]{"Bottom","Left","Right"}){
+            var layout=BarLayout.Create(area,edge,dpi,false,default);
+            var opts=new BarPreview(Edge:edge,Dock:true);
+            bar.Update(layout,opts,true,[],false);
+            await Task.Delay(90);
+            Capture(bar,"rest-"+edge);
+            var handle=new WindowInteropHelper(bar).Handle;
+            Desktop.GetWindowRect(handle,out var initial);
+            bar.AimDock(22);
+            await Task.Delay(420);
+            Capture(bar,"dock-"+edge);
+            Desktop.GetWindowRect(handle,out var big);
+            Assert(!bar.DockMoving && (layout.Side?Math.Abs(initial.T+initial.B-big.T-big.B):
+                Math.Abs(initial.L+initial.R-big.L-big.R))<=2,edge+" dock settles about its center");
+            if(Motion.Enabled(p))Assert(big.R-big.L>initial.R-initial.L && big.B-big.T>initial.B-initial.T,edge+" dock grows on both axes");
+            var anchor=(FrameworkElement)bar.Row.Children[0];
+            bar.QuickActions(anchor);
+            var menu=bar.Flyout!;
+            await Task.Delay(380);
+            Assert(menu.IsVisible && menu.Progress==1 && !menu.Moving,edge+" quick actions settle and unsubscribe");
+            var focus=System.Windows.Input.Keyboard.FocusedElement;
+            var hwnd=new WindowInteropHelper(menu).Handle;
+            Desktop.GetWindowRect(hwnd,out var rect);
+            Assert(Desktop.WindowFromPoint(new((rect.L+rect.R)/2,(rect.T+rect.B)/2))==hwnd &&
+                Desktop.WindowFromPoint(new(rect.L+1,rect.T+1))!=hwnd,edge+" menu native region matches rounded body");
+            foreach(var (step,t) in new[]{("start",.10),("mid",.59),("reverse",.39),("finish",1d)}){
+                menu.Paint(t);Capture(menu,"menu-"+edge+"-"+step);
+            }
+            if(Environment.GetCommandLineArgs().Contains("--storyboard"))Storyboard(bar,menu,edge);
+            if(Motion.Enabled(p)){
+                menu.Paint(.56);menu.Go(false);var previous=menu.Progress;menu.Go(true);
+                Assert(menu.Progress==previous,edge+" mid-flight menu reversal preserves geometry");
+                await Task.Delay(250);
+                Assert(menu.IsKeyboardFocusWithin && focus==System.Windows.Input.Keyboard.FocusedElement,edge+" keyboard focus survives retargeting");
+            }
+            bar.Dismiss();await Task.Delay(340);
+            Assert(bar.Flyout==null && !menu.Moving,edge+" dismissal releases menu clock");
+            app.Options=p with{ReduceMotion=true};
+            bar.Update(layout,opts,true,[],false);
+            bar.OpenMenu(anchor,[("Taskbar settings",()=>{}),("Close",()=>{})]);
+            await Task.Delay(70);
+            Assert(bar.Flyout is {Progress:1,Moving:false} && !bar.DockMoving,edge+" instant context menu in reduced motion");
+            bar.Dismiss(true);
+            app.Options=p;
+            var tiny=layout with{Area=new(area.X+100,area.Y+100,334,334)};
+            bar.Update(tiny,opts,true,[],false);
+            await Task.Delay(90);
+            ((System.Windows.Controls.Button)bar.Row.Children[^1]).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            await Task.Delay(380);
+            Assert(bar.Flyout is {Progress:1,Moving:false},edge+" overflow menu");
+            Capture(bar.Flyout!,"overflow-"+edge);
+            bar.Dismiss(true);
+        }
+        app.Options=saved;
     }
     static async Task TestBar(App app,nint other,int pid,Screen screen)
     {
@@ -284,6 +428,7 @@ internal static class Smoke
         {
             File.WriteAllText("checks.txt","");
             Replay();
+            if(Environment.GetCommandLineArgs().Contains("--phase8")){await PhaseEight(app);return;}
             var shader=new LensEffect();shader.Configure(320,110,30,50,true);
             Assert(true,"Lens shader compiled. WPF tier "+(RenderCapability.Tier>>16));
             var island=app.Surface;
@@ -338,6 +483,7 @@ internal static class Smoke
             island.Expand(true);await Task.Delay(85);island.Expand(false);await Task.Delay(240);
             Assert(!island.Animating && !island.Expanded,"Mid-transition reversal stops frame subscription");
             island.Expand(true);await Task.Delay(320); for(int j=0;j<25 && island.Animating;j++)await Task.Delay(30); await Task.Delay(50);
+            File.AppendAllText("checks.txt",island.MotionState+Environment.NewLine);
             Check(Frame.Full,"Panel"); Capture(island,"panel");
             Audit(island,"Island");
             app.FocusAction(1);app.FocusAction();
@@ -495,6 +641,7 @@ internal static class Smoke
             observer.Dispose();
             if(GetWindowThreadProcessId(other,out var owner)!=0 && owner==bg.Id)PostMessageW(other,16,0,0);
             if(Environment.GetCommandLineArgs().Contains("--materials-only"))return;
+            await PhaseEight(app);
             await island.Stress();
             if(Environment.GetCommandLineArgs().Contains("--motion"))await island.MeasureMotion();
         }
@@ -510,6 +657,8 @@ internal static class Smoke
 }
 internal partial class Island
 {
+    internal string MotionState=>$"Island frame {frame.W} × {frame.H}, target {target.W} × {target.H}, expanded {expanded}, animating {Animating}, subscribed {frames.IsEnabled}, width {Width}";
+    internal bool Following=>playhead.IsEnabled;
     // Observe layout on the dispatcher. This is not a measurement of the panel's physical presentation time.
     internal async Task MeasureMotion()
     {
@@ -538,6 +687,9 @@ internal partial class Island
                     await Task.Delay(10);
                 }
                 if(Expanded!=open || ticks==0)throw new Exception("Unexpected motion state");
+                Desktop.GetWindowRect(Handle,out var native);
+                if(Math.Abs(native.R-native.L-frame.W*scale)>1 || Math.Abs(native.B-native.T-frame.H*scale)>1)
+                    throw new Exception("Animation and native window diverged: "+MotionState);
                 latency[i]=first;
                 File.AppendAllText("motion.csv",FormattableString.Invariant(
                     $"{i/2+1},{(open?"Open":"Close")},{first:F3},{Stopwatch.GetElapsedTime(begin).TotalMilliseconds:F3},{ticks}\n"));
@@ -602,5 +754,15 @@ internal partial class Island
                 throw new Exception("Unexpected native resource growth");
             File.AppendAllText("checks.txt","PASS  1,000 accelerated expand/collapse cycles without GDI or USER growth over five objects\n");
         }finally{DeleteObject(testRegion);Hide();}
+    }
+}
+
+internal partial class CompanionBar
+{
+    internal void SampleDock(double phase)
+    {
+        pointer=22;
+        gain=phase*.4;
+        ApplyDock();
     }
 }

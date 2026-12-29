@@ -138,7 +138,7 @@
      <CheckBox x:Name="Wave" Content="Show a wave on the played part of the timeline" Checked="Change" Unchecked="Change"/>
      <TextBlock Text="The wave flattens on pause. High contrast turns off artwork tint." TextWrapping="Wrap" Margin="0,3,0,9" FontSize="12" Foreground="#49556B"/>
     </StackPanel></TabItem>
-    <TabItem Header="Island" x:Name="IslandTab" Tag="placement monitor display shape notch pill attached floating gap offset inset hover hide fullscreen compact paused"><StackPanel Margin="4,0,6,12">
+    <TabItem Header="Island" x:Name="IslandTab" Tag="delay dwell placement monitor display shape notch pill attached floating gap offset inset hover hide fullscreen compact paused"><StackPanel Margin="4,0,6,12">
      <Button Content="Center and attach to top" Click="Center" HorizontalAlignment="Left" Background="#C9F5E9"/>
      <CheckBox x:Name="Attached" Content="Attach to top with curved shoulders" Checked="Change" Unchecked="Change"/>
      <TextBlock Text="Turn off attachment to float the island with an adjustable gap." TextWrapping="Wrap" Margin="0,3,0,9" FontSize="12" Foreground="#49556B"/>
@@ -154,12 +154,15 @@
     </DockPanel>
     <StackPanel ToggleButton.Checked="Change" ToggleButton.Unchecked="Change">
      <CheckBox x:Name="Hover" Content="Expand on hover"/>
+     <DockPanel><TextBlock Text="Hover delay" Width="145" VerticalAlignment="Center"/>
+      <ComboBox x:Name="Dwell" AutomationProperties.Name="Hover delay" SelectionChanged="Change" IsEnabled="{Binding IsChecked,ElementName=Hover}"/>
+     </DockPanel>
      <CheckBox x:Name="Compact" Content="Keep player visible when paused"/>
 
      <CheckBox x:Name="Hidden" Content="Hide island"/>
     </StackPanel>
     </StackPanel></TabItem>
-    <TabItem Header="Taskbar" x:Name="TaskbarTab" Tag="edge placement bottom left right floating displays screens contents visibility auto hide tray dock size motion thumbnails previews clock minimal music windows"><Grid Margin="4,0,6,0">
+    <TabItem Header="Taskbar" x:Name="TaskbarTab" Tag="liquid opening menus flyouts edge placement bottom left right floating displays screens contents visibility auto hide tray dock size motion thumbnails previews clock minimal music windows"><Grid Margin="4,0,6,0">
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="2*" MaxHeight="200"/><RowDefinition Height="3*"/></Grid.RowDefinitions>
      <StackPanel>
      <DockPanel>
@@ -199,14 +202,21 @@
      <TextBlock Text="System controls and clock appear on the primary display. Right-click a desktop app to pin it or close a window." TextWrapping="Wrap" FontSize="12" Foreground="#49556B"/>
      <TextBlock Text="APP PREVIEWS AND MOTION" Style="{StaticResource Section}"/>
      <CheckBox x:Name="Thumbnails" Content="Show a window thumbnail instead of a label" Checked="BarChange" Unchecked="BarChange"/>
-     <CheckBox x:Name="Dock" Content="Magnify the sample icon" Checked="BarChange" Unchecked="BarChange"/>
+     <CheckBox x:Name="Liquid" Content="Liquid Opening for companion menus" Checked="Change" Unchecked="Change"/>
+     <CheckBox x:Name="Dock" Content="Magnify nearby icons on hover" Checked="BarChange" Unchecked="BarChange"/>
      <DockPanel Margin="0,9,0,0"><TextBlock Text="Dock size"/><TextBlock HorizontalAlignment="Right" Text="{Binding ElementName=Magnify, Path=Value, StringFormat={}{0:0}%}"/></DockPanel>
      <Slider x:Name="Magnify" AutomationProperties.Name="Dock size" Minimum="110" Maximum="175" IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="5" ValueChanged="BarChange" Margin="0,5,0,5"/>
      <TextBlock Text="Use Simulate hover to try previews and magnification. Reduce motion disables magnification." TextWrapping="Wrap" Margin="0,3,0,9" FontSize="12" Foreground="#49556B"/>
-     <TextBlock Text="Magnification is a preview for Phase 8. Windows continues to manage its tray and work area." TextWrapping="Wrap" FontSize="12" Foreground="#49556B"/>
+     <TextBlock Text="Right-click Start for quick actions. Windows keeps its own Start menu." TextWrapping="Wrap" FontSize="12" Foreground="#49556B"/>
      </StackPanel></ScrollViewer>
     </Grid></TabItem>
-    <TabItem Header="Accessibility" x:Name="AccessibilityTab" Tag="text numbers digits tabular keyboard motion animation contrast"><StackPanel Margin="4,0,6,12">
+    <TabItem Header="Accessibility" x:Name="AccessibilityTab" Tag="speed pacing fluid balanced quick battery saver text numbers digits tabular keyboard motion animation contrast"><StackPanel Margin="4,0,6,12">
+     <TextBlock Text="MOTION" Style="{StaticResource Section}"/>
+     <TextBlock Text="Island and menu speed"/>
+     <ComboBox x:Name="MotionSpeed" AutomationProperties.Name="Motion speed" SelectionChanged="Change"/>
+     <TextBlock Text="Frame pacing" Margin="0,10,0,0"/>
+     <ComboBox x:Name="Pacing" AutomationProperties.Name="Frame pacing" SelectionChanged="Change"/>
+     <TextBlock Text="Fluid follows the display. Balanced limits motion to 45 fps on battery. Power saver caps it at 30 fps. Bar hide speed is separate." TextWrapping="Wrap" Margin="0,6" FontSize="12" Foreground="#49556B"/>
      <CheckBox x:Name="Reduced" Content="Reduce motion" Checked="Change" Unchecked="Change"/>
      <TextBlock Text="Open and close instantly. OpenNotch also respects the Windows animation setting." TextWrapping="Wrap" Margin="0,3,0,9" FontSize="12" Foreground="#49556B"/>
      <CheckBox x:Name="Tabular" Content="Use fixed-width digits" Checked="Change" Unchecked="Change"/>
