@@ -1,7 +1,7 @@
-# OpenNotch 0.5.0
+# OpenNotch 0.6.0
 
-Windows x64 · Phase 5 pilot
-[Phase 5 visual review](preview/phase5.md) · [Phase 4 performance report](Performance.html)  ·  [Playback](preview/settings.png)  ·  [Appearance](preview/appearance.png)  ·  [System](preview/system.png)
+Windows x64 · Phase 6 pilot
+[Companion taskbar](preview/phase6.md) · [Phase 5 visual review](preview/phase5.md) · [Phase 4 performance report](Performance.html)  ·  [Playback](preview/settings.png)  ·  [Appearance](preview/appearance.png)  ·  [System](preview/system.png)
 
 [Roadmap for Phases 5–9](docs/NotchPixel-build-plan.md) · [UI study and motion measurements](docs/NotchPixel-UI-study.md)
 
@@ -18,7 +18,7 @@ For an upgrade, quit the old instance from the tray and extract the new ZIP into
 - **Playback** follows the current Windows player or pins a selected source while connected. Unsupported controls are disabled. The full-width timeline seeks and the centered volume slider changes the default audio output volume. The speaker toggles mute. Track art falls back to the original mountain illustration. OpenNotch does not record audio.
 - **Focus timer** offers presets from 1 to 120 minutes. The default is 25 minutes. Start, pause, resume or reset in Playback. The clock button on the expanded island opens the focus panel to start, pause, reset or dismiss the timer. A running timer uses a UTC deadline across sleep and restarts. Completion waits for an active seek and is cleared when hidden. Timer notifications are visual.
 - **Ctrl+F** filters settings pages. Reset page affects the selected customization page only. The app migrates 0.4 preferences on load.
-- **Taskbar** previews sample apps and artwork. Pick Bottom, Left or Right, enable a second display and use Simulate hover to compare thumbnail, label, auto-hide and magnification. Preview preferences are saved separately from island options. The desktop bar is planned for Phase 6. Windows taskbar visibility and work areas stay unchanged.
+- **Taskbar → Enable desktop taskbar** turns on the optional companion. The sample remains available when the companion is off. The Windows taskbar stays accessible. See [companion controls and limitations](preview/phase6.md).
 - **Appearance** controls overall and expanded scale, corner rounding, accent, shallow layout, album tint and wave progress. Album tint uses cover colors. Live Glass is planned for Phase 7.
 - **Accessibility** includes fixed-width digits and reduced motion, which also disables preview magnification.
 - **Island** sets display, attachment, offset, floating gap, hover and visibility. Fullscreen apps default to Hide on the selected display. Slim leaves a small clock, and Show keeps the island available. Hiding or locking clears media previews and releases the current player pin.
@@ -29,6 +29,15 @@ For an upgrade, quit the old instance from the tray and extract the new ZIP into
 Preferences and timer state are kept in `%LOCALAPPDATA%\OpenNotch` for portable builds. Windows may redirect packaged app data. Writes flush a staging file before replacement. Valid backups are tried when a file cannot be read. Preferences are saved after a short delay and on exit. Recovery mode opens settings with media and audio providers paused if the previous startup was interrupted or an unhandled exception was recorded. Use Reconnect devices to resume. Page resets preserve your timer and login selection.
 
 System diagnostics are local. No telemetry service, camera, microphone, clipboard, network account or administrator permission is required by the portable overlay. The performance tools in tests are separate from the shipping executable. They log counters without media titles, artwork or window names. The media thumbnail reader limits encoded input to 4 MiB and retains a detached 168 × 168 image. Rapid media events are coalesced. Obsolete requests are canceled.
+
+## Companion taskbar
+
+![Companion with a test app](preview/phase6/companion-Bottom.png)
+
+1. Choose **Bottom**, **Left** or **Right** and optionally **Floating bar**. A single bar follows the island display. Turn on **Show on all displays** for multiple bars. With auto-hide, rest the pointer near the middle of the selected work-area edge, just inside the native taskbar if it occupies that edge.
+2. Click a running app to activate it. Hover for a live preview. Multiple windows share a chooser. With previews off, click repeatedly to cycle. Right-click a desktop app for pinning, launching and closing individual windows. Pins belong to OpenNotch and are shared across screens. Windows chooses where an app launches.
+3. **Minimal** leaves Start and apps. The three optional widgets are playback, focus timer and battery. The primary bar can also show network, sound, time/date and notifications. Scroll over sound to adjust volume. Windows handles system settings and the notification area.
+4. Use the tray menu to focus or disable the companion. Tab moves between buttons, Enter activates, Shift+F10 opens an app menu and Escape dismisses the chooser or auto-hides the bar. Click **More** on a narrow display for the overflow menu.
 
 ## Build and packaging
 
@@ -48,10 +57,10 @@ The **unsigned MSIX** is a Windows 11 lab package with a distinct unsigned ident
 
 ## Verification
 
-- **tests/Run.ps1** runs on an unlocked Windows desktop. It uses its own temporary preferences and test windows. It tests backup and recovery logic, deterministic event routing, hit areas, focus and accessibility names. It opens the Windows media manager, selects available sources internally and queries the default output without issuing transport or audio changes. It then runs 1,000 accelerated offscreen cycles and 100 normal-duration motion cycles. Results and synthetic previews go to src/bin/smoke.
+- **tests/Run.ps1** runs on an unlocked Windows desktop. It uses its own temporary preferences and test windows. It tests backup and recovery logic, deterministic event routing, hit areas, focus and accessibility names. It launches and closes a second disposable test window to check the companion and briefly changes foreground focus. It opens the Windows media manager, selects available sources internally and queries the default output without issuing transport or audio changes. It then runs 1,000 accelerated offscreen cycles and 100 normal-duration motion cycles. Results and synthetic previews go to src/bin/smoke.
 - **tests/Measure.ps1** accepts -ProcessId and -Output for the running release. By default it samples every 10 seconds for a 5-minute warm-up followed by 10 minutes of measurement. It does not forcibly trim memory or trigger garbage collection.
-- **tests/Soak.cs** is an optional separate .NET Framework counter sampler. Compile with the Windows Framework64 v4.0.30319 C# compiler. Run the resulting program with four arguments in order, the 0.5.0 process ID, a new CSV filename, duration in seconds up to 28800 and sampling interval in seconds. It stops on process exit or at the deadline. A final row marked Complete indicates that the period finished. It is not installed at sign-in.
-- See [Phase 5 checks](preview/phase5/checks.txt), [stress samples](preview/phase5/stress.csv) and [motion samples](preview/phase5/motion.csv). The previews use synthetic track information. The test process deliberately does not register a second global shortcut.
+- **tests/Soak.cs** is an optional separate .NET Framework counter sampler. Compile with the Windows Framework64 v4.0.30319 C# compiler. Run the resulting program with four arguments in order, the 0.6.0 process ID, a new CSV filename, duration in seconds up to 28800 and sampling interval in seconds. It stops on process exit or at the deadline. A final row marked Complete indicates that the period finished. It is not installed at sign-in.
+- See [Phase 6 checks](preview/phase6/checks.txt), [Phase 5 checks](preview/phase5/checks.txt), [stress samples](preview/phase5/stress.csv) and [motion samples](preview/phase5/motion.csv). The previews use synthetic track information. The test process deliberately does not register a second global shortcut.
 
 Run `./tests/Report.ps1` to regenerate the historical 0.4 Performance.html from the included idle, media, motion and stress samples. The live endurance log stays in the workspace outside source snapshots.
 

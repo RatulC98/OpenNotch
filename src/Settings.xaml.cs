@@ -25,6 +25,8 @@ internal partial class Settings : Window
         Length.ItemsSource=lengths.Select(n=>$"{n} min").ToArray();
         Policy.ItemsSource=new[]{"Hide","Slim","Show"};
         Themes.ItemsSource=new[]{"Mint","Iris","Amber","Contrast"};
+        Scope.ItemsSource=new[]{"Own screen","All apps","As Windows"};
+        Speed.ItemsSource=new[]{"Slow","Normal","Fast","Instant"};
         Edge.ItemsSource=new[]{"Bottom","Left","Right"};
         ResetPage.Visibility=Visibility.Collapsed;
         Activated+=(_,_)=>LoadValues();
@@ -80,6 +82,11 @@ internal partial class Settings : Window
         Overall.Value=p.Scale;ExpandedSize.Value=p.OpenScale;Roundness.Value=p.Corners;
         Shallow.IsChecked=p.Shallow;Tinted.IsChecked=p.Tinted;Wave.IsChecked=p.Wave;Tabular.IsChecked=p.Tabular;
         var b=p.Bar??new BarPreview();
+        EnableBar.IsChecked=p.BarEnabled;EnableBar.IsEnabled=!app.SafeMode;
+        Scope.SelectedItem=b.Scope;Speed.SelectedItem=b.Speed;
+        HideMax.IsChecked=b.HideMax;HideFull.IsChecked=b.HideFull;
+        ShowTimer.IsChecked=b.Timer;ShowBattery.IsChecked=b.Battery;
+        ShowSound.IsChecked=b.Sound;ShowNetwork.IsChecked=b.Network;ShowNotices.IsChecked=b.Notices;
         Edge.SelectedItem=b.Edge;Floating.IsChecked=b.Floating;AllScreens.IsChecked=b.AllScreens;
         AutoHide.IsChecked=b.AutoHide;Minimal.IsChecked=b.Minimal;ShowMusic.IsChecked=b.Music;ShowClock.IsChecked=b.Clock;
         Thumbnails.IsChecked=b.Thumbnails;Dock.IsChecked=b.Dock;Magnify.Value=b.Magnification;
@@ -112,6 +119,7 @@ internal partial class Settings : Window
         Length.SelectedIndex=Array.IndexOf(lengths,app.Timer.Minutes);
         StartTimer.Content=app.State.Done?"Dismiss":app.Timer.Until!=null?"Pause":app.Timer.Paused>0?"Resume":"Start";
         UpdateTime();
+        EnableBar.IsChecked=app.Options.BarEnabled;EnableBar.IsEnabled=!app.SafeMode;
         Hidden.IsChecked=app.Options.Hidden;Compact.IsChecked=app.Options.Compact;
         OffsetLabel.Text=$"{Offset.Value:+0;-0;0} DIP";InsetLabel.Text=$"{Inset.Value:0} DIP";
         ready=old;
@@ -193,14 +201,21 @@ internal partial class Settings : Window
         HoverSample.Content=sampleHover?"End hover":"Simulate hover";
         RenderSample(app.Options.Bar??new());
     }
+    void EnableClick(object sender,RoutedEventArgs e)
+    {
+        if(ready)app.Apply(app.Options with{BarEnabled=EnableBar.IsChecked==true});
+    }
     void BarChange(object s,RoutedEventArgs e)
     {
         if(!ready)return;
         var b=new BarPreview(Edge.SelectedItem as string??"Bottom",Floating.IsChecked==true,AllScreens.IsChecked==true,
             AutoHide.IsChecked==true,Minimal.IsChecked==true,ShowMusic.IsChecked==true,ShowClock.IsChecked==true,
-            Thumbnails.IsChecked==true,Dock.IsChecked==true,(int)Magnify.Value);
+            Thumbnails.IsChecked==true,Dock.IsChecked==true,(int)Magnify.Value,
+            Scope.SelectedItem as string??"Own screen",HideMax.IsChecked==true,HideFull.IsChecked==true,
+            Speed.SelectedItem as string??"Normal",ShowTimer.IsChecked==true,ShowBattery.IsChecked==true,
+            ShowSound.IsChecked==true,ShowNetwork.IsChecked==true,ShowNotices.IsChecked==true);
         RenderSample(b);
-        app.SavePreview(b);
+        app.SaveBar(b);
     }
     void Center(object s,RoutedEventArgs e)
     {
@@ -227,7 +242,7 @@ internal partial class Settings : Window
     void Reset(object s,RoutedEventArgs e)
     {
         var p=app.Options;
-        if(TaskbarTab.IsSelected)app.SavePreview(new());
+        if(TaskbarTab.IsSelected)app.SaveBar(new());
         else if(AccessibilityTab.IsSelected)app.Apply(p with{ReduceMotion=false,Tabular=true});
         else if(IslandTab.IsSelected)app.Apply(p with{Monitor="",Offset=0,Inset=8,Hover=true,Compact=false,Fullscreen="Hide",Hidden=false,Attached=false});
         else if(AppearanceTab.IsSelected)app.Apply(p with{Theme="Mint",Scale=100,OpenScale=100,Corners=100,Shallow=false,Tinted=false,Wave=false});

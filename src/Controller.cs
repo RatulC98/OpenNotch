@@ -104,12 +104,12 @@ internal sealed partial class App
     }
     internal static bool Covers(System.Drawing.Rectangle b,int left,int top,int right,int bottom) =>
         left<=b.Left+1 && top<=b.Top+1 && right>=b.Right-1 && bottom>=b.Bottom-1;
-    bool IsFullscreen()
+    internal bool IsFullscreen(string display)
     {
         var h=Desktop.GetForegroundWindow();
         if(h==0||h==Surface.Handle||h==GetShellWindow()||IsIconic(h)||!Desktop.GetWindowRect(h,out var r))return false;
         var monitor=Forms.Screen.FromHandle(h);
-        if(monitor.DeviceName!=Surface.Display)return false;
+        if(monitor.DeviceName!=display)return false;
         var b=monitor.Bounds;
         if(!Covers(b,r.L,r.T,r.R,r.B))return false;
         if((Desktop.GetWindowLongW(h,-16)&0x01C00000)==0x01C00000)return false;
@@ -120,7 +120,8 @@ internal sealed partial class App
     {
         if(Probe||exiting)return;
         bool wasSlim=Slim;
-        fullscreen=IsFullscreen();
+        fullscreen=IsFullscreen(Surface.Display);
+        Bars.Update(this,locked);
         bool hide=Activity.Suppress(locked,Options.Hidden,fullscreen,Options.Fullscreen);
         if(hide && !State.Hidden){
             Player?.Dispose();Player=null;
@@ -163,4 +164,3 @@ internal sealed partial class App
         Player?.Dispose();Sound?.Dispose();
     }
 }
-

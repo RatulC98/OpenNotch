@@ -11,6 +11,7 @@ namespace OpenNotch;
 
 internal sealed partial class App : Application
 {
+    internal readonly BarManager Bars=new();
     internal Preferences Options = new();
     internal Island Surface = null!;
     internal event Action? Changed;
@@ -61,6 +62,13 @@ internal sealed partial class App : Application
             var strip=menu.Items.Add("Always show player",null,(_,_)=>Apply(Options with{Compact=!Options.Compact}));
             menu.Opening+=(_,_)=>{ toggle.Text=Options.Hidden?"Show island":"Hide island"; strip.Text=Options.Compact?"Automatic clock":"Always show player"; Surface.MenuOpen=true; };
             menu.Closed+=(_,_)=>Surface.MenuOpen=false;
+            var bar=menu.Items.Add("Show companion bar",null,(_,_)=>Apply(Options with{BarEnabled=!Options.BarEnabled}));
+            var focusBar=menu.Items.Add("Focus companion bar",null,(_,_)=>Dispatcher.InvokeAsync(Bars.FocusBar));
+            menu.Opening+=(_,_)=>{
+                bar.Text=Options.BarEnabled?"Disable companion bar":"Enable companion bar";
+                focusBar.Enabled=Options.BarEnabled&&!SafeMode;
+                bar.Enabled=!SafeMode;
+            };
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("Quit OpenNotch",null,(_,_)=>Shutdown());
             icon=Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??SystemIcons.Application;
@@ -96,9 +104,16 @@ internal sealed partial class App : Application
         settings.Activate();
         Desktop.SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(settings).Handle);
     }
-    internal void SavePreview(BarPreview preview)
+    internal void OpenTaskbarSettings()
+    {
+        OpenSettings();
+        settings!.Search.Clear();
+        settings.Tabs.SelectedItem=settings.TaskbarTab;
+    }
+    internal void SaveBar(BarPreview preview)
     {
         Options=Options with{Bar=preview.Valid()};
+        if(!Probe)Bars.Update(this,locked,true);
         if(!Probe){saveDelay.Stop();saveDelay.Start();}
     }
     internal void Apply(Preferences next)
@@ -112,7 +127,7 @@ internal sealed partial class App : Application
     {
         if(saveDelay.IsEnabled)SavePreferences();
         wait?.Unregister(null);signal?.Dispose();
-        StopServices();Surface?.Stop();
+        Bars.Clear();StopServices();Surface?.Stop();
         tray?.Dispose();menu?.Dispose();icon?.Dispose();
         base.OnExit(e);
     }

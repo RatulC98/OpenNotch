@@ -1,0 +1,350 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using Forms=System.Windows.Forms;
+
+namespace OpenNotch;
+
+internal partial class CompanionBar : Window,IDisposable
+{
+    readonly App app;
+    readonly DispatcherTimer watch=new(){Interval=TimeSpan.FromMilliseconds(80)};
+    readonly DispatcherTimer hover=new(){Interval=TimeSpan.FromMilliseconds(320)};
+    readonly DispatcherTimer fade=new();
+    readonly Dictionary<string,int> cycles=new(StringComparer.OrdinalIgnoreCase);
+    readonly List<Action> updates=new();
+    readonly nint handle;
+    BarLayout layout;
+    BarPreview config=new();
+    TaskGroup[] groups=[];
+    WindowChooser? chooser;
+    ContextMenu? menu;
+    Button? pending;
+    Box bounds;
+    bool blocked=true,primary,disposed,keyboard;
+    Button? previewAnchor;
+    long edgeSince,leftAt;
+    internal BarState State{get;private set;}=BarState.Hidden;
+    internal WindowChooser? Chooser=>chooser;
+    internal CompanionBar(App owner)
+    {
+        app=owner;
+        InitializeComponent();
+        handle=new WindowInteropHelper(this).EnsureHandle();
+        Desktop.SetWindowLongW(handle,-20,Desktop.GetWindowLongW(handle,-20)|0x80);
+        Closed+=(_,_)=>{
+            if(disposed)return;
+            disposed=true;
+            watch.Stop();hover.Stop();fade.Stop();
+            if(!Dispatcher.HasShutdownStarted)Dispatcher.InvokeAsync(()=>{
+                if(!Dispatcher.HasShutdownStarted && app.Options.BarEnabled)Disable();
+            });
+        };
+        watch.Tick+=(_,_)=>Watch();
+        hover.Tick+=(_,_)=>{
+            hover.Stop();
+            if(pending is {IsMouseOver:true,Tag:TaskGroup g} button && menu==null)Choose(g,button,false);
+        };
+        fade.Tick+=(_,_)=>Finish(State==BarState.Revealing);
+        PreviewMouseDown+=(_,_)=>keyboard=false;
+        Deactivated+=(_,_)=>keyboard=false;
+        PreviewKeyDown+=(_,e)=>{
+            if(e.Key==Key.Tab)keyboard=true;
+            if(e.Key!=Key.Escape)return;
+            keyboard=false;Dismiss();Keyboard.ClearFocus();
+            if(config.AutoHide)Transition(false);
+        };
+        MouseRightButtonUp+=(_,e)=>{
+            if(!e.Handled)OpenMenu(this,[("Taskbar settings",Settings),("Disable companion",Disable)]);
+        };
+    }
+    internal void FocusBar()
+    {
+        if(blocked || disposed)return;
+        Finish(true);Activate();keyboard=true;
+        if(Row.Children.Count>0)Row.Children[0].Focus();
+    }
+    internal void Update(BarLayout area,BarPreview p,bool main,TaskGroup[] items,bool suppressed)
+    {
+        if(disposed)return;
+        bool changed=layout!=area || config!=p || primary!=main || groups.Length!=items.Length ||
+            groups.Where((g,i)=>g.Key!=items[i].Key||g.Pinned!=items[i].Pinned||!g.Windows.SequenceEqual(items[i].Windows)).Any();
+        bool resume=blocked;
+        blocked=suppressed;
+        if(blocked){if(!resume){Dismiss();Finish(false);watch.Stop();}return;}
+        // Keep an open chooser stable while unrelated apps change titles.
+        if(changed && !resume && layout==area && config==p && primary==main &&
+            (menu!=null || chooser!=null && chooser.Group.Windows.All(BarTasks.Alive)))return;
+        if(changed || resume){
+            Dismiss();
+            layout=area;config=p;primary=main;groups=items;
+            Build();
+            if(keyboard && Row.Children.Count>0)Row.Children[0].Focus();
+            if(resume || !config.AutoHide)Finish(!config.AutoHide);
+            if(config.AutoHide)watch.Start();else watch.Stop();
+        }
+        if(IsVisible)foreach(var update in updates)update();
+    }
+    void Watch()
+    {
+        long now=Environment.TickCount64;
+        if(blocked||disposed)return;
+        bool held=menu!=null || chooser?.IsMouseOver==true || chooser?.IsKeyboardFocusWithin==true ||
+            (chooser==null?IsMouseOver:previewAnchor?.IsMouseOver==true) || IsMouseCaptureWithin || keyboard && IsKeyboardFocusWithin && IsActive;
+        if(chooser!=null && !chooser.Group.Windows.All(BarTasks.Alive))Dismiss();
+        if(!config.AutoHide && chooser==null && menu==null){watch.Stop();State=BarState.Visible;return;}
+        if(held){
+            leftAt=0;
+            if(State==BarState.Hiding)Transition(true);
+            if(State==BarState.Visible)State=BarState.Held;
+            return;
+        }
+        if(State==BarState.Held)State=BarState.Visible;
+        if(State==BarState.Hidden){
+            if(!layout.AtEdge(Forms.Cursor.Position,bounds) || Forms.Control.MouseButtons!=Forms.MouseButtons.None){edgeSince=0;return;}
+            if(edgeSince==0)edgeSince=now;
+            if(now-edgeSince>=130){edgeSince=0;Transition(true);}
+            return;
+        }
+        if(leftAt==0)leftAt=now;
+        if(now-leftAt<410 || Forms.Control.MouseButtons!=Forms.MouseButtons.None)return;
+        Dismiss();
+        if(config.AutoHide && !IsMouseOver && State==BarState.Visible)Transition(false);
+    }
+    internal void Transition(bool show)
+    {
+        int duration=app.Options.ReduceMotion||!SystemParameters.ClientAreaAnimation?0:
+            config.Speed switch{"Slow"=>270,"Fast"=>95,"Instant"=>0,_=>165};
+        if(duration==0){Finish(show);return;}
+        fade.Stop();
+        State=show?BarState.Revealing:BarState.Hiding;
+        if(show&&!IsVisible){Opacity=0;Show();Place();}
+        BeginAnimation(OpacityProperty,new DoubleAnimation(Opacity,show?1:0,TimeSpan.FromMilliseconds(duration)));
+        fade.Interval=TimeSpan.FromMilliseconds(duration);fade.Start();
+    }
+    void Finish(bool show)
+    {
+        fade.Stop();BeginAnimation(OpacityProperty,null);Opacity=1;
+        leftAt=edgeSince=0;
+        State=show?BarState.Visible:BarState.Hidden;
+        if(show){if(!IsVisible)Show();Place();}else Hide();
+    }
+    void Place()
+    {
+        bounds=layout.Place(Row.Children.Count);
+        Width=bounds.Width/layout.Dpi;Height=bounds.Height/layout.Dpi;
+        var points=layout.OutlinePoints(bounds);
+        Rim.Data=Face.Clip=Outline.Path(points,layout.Dpi);
+        Desktop.Place(handle,bounds,points);
+    }
+    internal void Dismiss()
+    {
+        hover.Stop();pending=null;
+        chooser?.Close();
+        if(menu!=null)menu.IsOpen=false;
+    }
+    void Disable()=>app.Apply(app.Options with{BarEnabled=false});
+    void Settings()=>app.OpenTaskbarSettings();
+    void Run(Action action)
+    {
+        try{action();}
+        catch(Exception){app.Send(Signal.Problem,"Action unavailable");}
+    }
+    void OpenMenu(FrameworkElement anchor,List<(string,Action)> commands)
+    {
+        Dismiss();
+        var popup=new ContextMenu{PlacementTarget=anchor};
+        foreach(var (text,action) in commands){
+            var item=new MenuItem{Header=text};
+            item.Click+=(_,_)=>Run(action);
+            popup.Items.Add(item);
+        }
+        popup.Closed+=(_,_)=>{if(menu==popup)menu=null;};
+        menu=popup;watch.Start();popup.IsOpen=true;
+    }
+    internal void Choose(TaskGroup g,FrameworkElement button,bool activate)
+    {
+        if(!IsVisible || g.Windows.Length==0 || !g.Windows.All(BarTasks.Alive))return;
+        if(chooser?.Group!=g){
+            Dismiss();
+            var view=new WindowChooser(this,g,button,layout);
+            view.Closed+=(_,_)=>{if(chooser==view){chooser=null;previewAnchor=null;}};
+            previewAnchor=button as Button;
+            chooser=view;watch.Start();view.Show();
+        }
+        if(activate && chooser!=null){
+            chooser.Activate();
+            if(keyboard)chooser.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        }
+    }
+    internal void Act(TaskEntry window,bool close=false)
+    {
+        Dismiss();
+        if(!BarTasks.Act(window,close))app.Send(Signal.Problem,close?"Cannot close window":"Cannot switch window");
+    }
+    void ClickGroup(TaskGroup g,Button button)
+    {
+        if(g.Windows.Length==0){BarTasks.Launch(g.Key);return;}
+        if(g.Windows.Length>1 && config.Thumbnails){Choose(g,button,true);return;}
+        int index=cycles.GetValueOrDefault(g.Key)%g.Windows.Length;
+        cycles[g.Key]=index+1;
+        Act(g.Windows[index]);
+    }
+    void Pin(TaskGroup g)
+    {
+        var pins=(app.Options.Pins??[]).Where(k=>!string.Equals(k,g.Key,StringComparison.OrdinalIgnoreCase)).ToList();
+        if(!g.Pinned){
+            if(pins.Count>=16){app.Send(Signal.Problem,"16 pinned apps maximum");return;}
+            pins.Add(g.Key);
+        }
+        app.Apply(app.Options with{Pins=pins.ToArray()});
+    }
+    sealed record Item(string Label,object Visual,Action<Button> Click,TaskGroup? Group=null,Action<Button>? Refresh=null);
+    static TextBlock Glyph(string glyph)=>new(){Text=glyph,FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=18};
+    static TextBlock Text(string text)=>new(){Text=text,FontSize=11,TextAlignment=TextAlignment.Center,FontWeight=FontWeights.SemiBold};
+    Item TaskItem(TaskGroup group)
+    {
+        var grid=new Grid{Width=36,Height=39};
+        var icon=app.Bars.Icon(group.Key);
+        if(icon!=null)grid.Children.Add(new Image{Source=icon,Height=25,Width=25});
+        else grid.Children.Add(new TextBlock{Text="\uE737",FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=22,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center});
+        if(group.Windows.Length>0){
+            var marker=new Border{Height=3,Width=group.Windows.Length>1?18:8,
+                CornerRadius=new CornerRadius(2),VerticalAlignment=VerticalAlignment.Bottom};
+            grid.Children.Add(marker);
+            updates.Add(()=>{
+                var foreground=Desktop.GetForegroundWindow();
+                marker.Background=group.Windows.Any(t=>t.Handle==foreground)?Brushes.Aquamarine:Brushes.SlateGray;
+            });
+        }
+        if(group.Windows.Length>1)grid.Children.Add(new Border{Background=Brushes.DarkSlateBlue,CornerRadius=new CornerRadius(7),
+            MinWidth=15,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,
+            Child=Text(group.Windows.Length.ToString())});
+        return new(group.Label,grid,b=>ClickGroup(group,b),group);
+    }
+    void Build()
+    {
+        foreach(string key in cycles.Keys.Where(k=>!groups.Any(g=>g.Key==k)).ToArray())cycles.Remove(key);
+        updates.Clear();Row.Children.Clear();
+        Row.Orientation=layout.Side?Orientation.Vertical:Orientation.Horizontal;
+        var items=new List<Item>{new("Start",Glyph("\uE8A9"),_=>BarTasks.ShellKey(false))};
+        items.AddRange(groups.Select(TaskItem));
+        if(!config.Minimal){
+            if(config.Music){
+                var visual=new Grid{Width=32,Height=32};
+                var art=new Image{Stretch=Stretch.UniformToFill,Opacity=.66,Clip=new RectangleGeometry(new Rect(0,0,32,32),7,7)};
+                var symbol=Glyph("");symbol.HorizontalAlignment=HorizontalAlignment.Center;symbol.VerticalAlignment=VerticalAlignment.Center;
+                visual.Children.Add(art);visual.Children.Add(symbol);
+                items.Add(new("Playback",visual,_=>{
+                    if(app.Song.Toggle)app.Player?.Command(0);else app.OpenSettings();
+                },Refresh:b=>{
+                    art.Source=app.Song.Cover;
+                    symbol.Text=app.Song.Playing?"\uE769":"\uE768";
+                    Label(b,(app.Song.Playing?"Pause · ":"Play · ")+app.Song.Title);
+                }));
+            }
+            if(config.Timer){
+                var timer=Text("");
+                items.Add(new("Focus timer",timer,_=>{
+                    if(app.State.Done)app.Send(Signal.Dismiss);else app.FocusAction();
+                },Refresh:b=>{
+                    timer.Text=app.State.Done?"Done":OpenNotch.Focus.Format(app.Seconds);
+                    Label(b,(app.Timer.Until!=null?"Pause focus ":app.State.Done?"Dismiss ":"Start focus ")+timer.Text);
+                }));
+            }
+            if(config.Battery){
+                var battery=Text("");
+                items.Add(new("Battery",battery,_=>BarTasks.Settings("powersleep"),Refresh:b=>{
+                    battery.Text=app.Battery.EndsWith('%')?app.Battery.Split(' ')[^1]:"AC";
+                    Label(b,app.Battery);
+                }));
+            }
+            if(primary){
+                if(config.Network)items.Add(new("Network settings",Glyph("\uE701"),_=>BarTasks.Settings("network-status")));
+                if(config.Sound){
+                    var speaker=Glyph("");
+                    items.Add(new("Sound settings",speaker,_=>BarTasks.Settings("sound"),Refresh:b=>{
+                        speaker.Text=app.Sound?.Muted==true?"\uE74F":"\uE767";
+                        Label(b,(app.Sound?.Label??"Sound")+" · Scroll to adjust");
+                    }));
+                }
+                if(config.Clock){
+                    var clock=Text("");
+                    items.Add(new("Date and time",clock,_=>BarTasks.Settings("dateandtime"),Refresh:b=>{
+                        clock.Text=DateTime.Now.ToString("HH:mm\nMM/dd");Label(b,DateTime.Now.ToLongDateString());
+                    }));
+                }
+                if(config.Notices)items.Add(new("Notifications",Glyph("\uE91C"),_=>BarTasks.ShellKey(true)));
+            }
+        }
+        if(items.Count>layout.Capacity){
+            var extras=items.Skip(layout.Capacity-1).ToList();
+            items.RemoveRange(layout.Capacity-1,extras.Count);
+            items.Add(new("More",Glyph("\uE712"),button=>{
+                var actions=new List<(string,Action)>();
+                foreach(var item in extras){
+                    if(item.Group is {} g){
+                        foreach(var entry in g.Windows)actions.Add((entry.Title,()=>Act(entry)));
+                        if(g.Windows.Length==0)actions.Add((g.Name,()=>BarTasks.Launch(g.Key)));
+                        if(BarTasks.CanPin(g.Key))actions.Add(((g.Pinned?"Unpin ":"Pin ")+g.Name,()=>Pin(g)));
+                    }else actions.Add((item.Label,()=>item.Click(button)));
+                }
+                OpenMenu(button,actions);
+            }));
+        }
+        foreach(var item in items){
+            var button=new Button{Content=item.Visual,Tag=item.Group};
+            AutomationProperties.SetName(button,item.Label);
+            if(item.Refresh!=null){
+                updates.Add(()=>item.Refresh(button));
+                item.Refresh(button);
+            }else if(item.Group==null || !config.Thumbnails || item.Group.Windows.Length==0)button.ToolTip=item.Label;
+            if(item.Label=="Sound settings" && item.Group==null)
+                button.PreviewMouseWheel+=(_,e)=>{if(app.Sound is {Ready:true} audio)audio.Set(audio.Level+Math.Sign(e.Delta)*2);e.Handled=true;};
+            button.Click+=(_,_)=>Run(()=>item.Click(button));
+            if(item.Group is {} g){
+                button.MouseEnter+=(_,_)=>{
+                    if(config.Thumbnails && g.Windows.Length>0){pending=button;hover.Stop();hover.Start();}
+                };
+                button.MouseLeave+=(_,_)=>{if(pending==button){pending=null;hover.Stop();}};
+                void Commands()
+                {
+                    var actions=new List<(string,Action)>();
+                    if(BarTasks.CanPin(g.Key)){
+                        actions.Add((g.Pinned?"Unpin":"Pin to companion",()=>Pin(g)));
+                        actions.Add(("Launch",()=>BarTasks.Launch(g.Key)));
+                    }
+                    foreach(var t in g.Windows)actions.Add(("Close "+t.Title,()=>Act(t,true)));
+                    actions.Add(("Taskbar settings",Settings));
+                    actions.Add(("Disable companion",Disable));
+                    OpenMenu(button,actions);
+                }
+                button.PreviewMouseRightButtonUp+=(_,e)=>{e.Handled=true;Commands();};
+                button.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Apps || e.Key==Key.F10 && Keyboard.Modifiers==ModifierKeys.Shift){e.Handled=true;Commands();}};
+            }
+            Row.Children.Add(button);
+        }
+        Place();
+    }
+    static void Label(Button button,string label)
+    {
+        if(button.ToolTip as string==label)return;
+        button.ToolTip=label;
+        AutomationProperties.SetName(button,label);
+    }
+    public void Dispose()
+    {
+        if(disposed)return;
+        disposed=true;
+        watch.Stop();hover.Stop();fade.Stop();Dismiss();Close();
+    }
+}

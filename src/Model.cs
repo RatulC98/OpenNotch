@@ -1,17 +1,18 @@
 using System;
-using System.IO;
-using System.Text.Json;
+using System.Linq;
 
 namespace OpenNotch;
 
 public record Preferences(string Monitor = "", int Offset = 0, int Inset = 8,
     bool Hover = true, bool ReduceMotion = false, bool Hidden = false,
-    string Theme = "Mint", bool Compact = false,string Fullscreen="Hide",int Schema=3,
+    string Theme = "Mint", bool Compact = false,string Fullscreen="Hide",int Schema=4,
     bool Attached=false, int Scale=100, int OpenScale=100, int Corners=100,
-    bool Tabular=true, bool Shallow=false, bool Tinted=false, bool Wave=false, BarPreview? Bar=null)
+    bool Tabular=true, bool Shallow=false, bool Tinted=false, bool Wave=false, BarPreview? Bar=null,
+    bool BarEnabled=false, string[]? Pins=null)
 {
     public Preferences Valid() => this with {
-        Fullscreen=Fullscreen is "Show" or "Slim"?Fullscreen:"Hide", Schema=3,
+        Fullscreen=Fullscreen is "Show" or "Slim"?Fullscreen:"Hide", Schema=4,
+        Pins=Pins is {Length:>0}?Pins.Where(BarTasks.CanPin).Distinct(StringComparer.OrdinalIgnoreCase).Take(16).ToArray():null,
         Scale=Math.Clamp(Scale,80,150), OpenScale=Math.Clamp(OpenScale,85,135),
         Corners=Math.Clamp(Corners,25,125), Bar=Bar?.Valid(), Monitor = Monitor ?? "", Offset = Math.Clamp(Offset,-8192,8192),
         Inset = Math.Clamp(Inset,0,120),
@@ -45,9 +46,13 @@ public readonly record struct Frame(double W,double H,double R)
 
 public record BarPreview(string Edge="Bottom", bool Floating=false, bool AllScreens=false,
     bool AutoHide=false, bool Minimal=false, bool Music=true, bool Clock=true,
-    bool Thumbnails=true, bool Dock=false, int Magnification=140)
+    bool Thumbnails=true, bool Dock=false, int Magnification=140,
+    string Scope="Own screen", bool HideMax=false, bool HideFull=true, string Speed="Normal",
+    bool Timer=true, bool Battery=true, bool Sound=true, bool Network=true, bool Notices=true)
 {
     public BarPreview Valid()=>this with {
+        Scope=Scope is "All apps" or "As Windows"?Scope:"Own screen",
+        Speed=Speed is "Slow" or "Fast" or "Instant"?Speed:"Normal",
         Edge=Edge is "Left" or "Right"?Edge:"Bottom", Magnification=Math.Clamp(Magnification,110,175)
     };
 }

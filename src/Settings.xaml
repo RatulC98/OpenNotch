@@ -144,9 +144,10 @@
      <StackPanel>
      <DockPanel>
       <Button DockPanel.Dock="Right" Content="Simulate hover" Click="Sample" x:Name="HoverSample" Padding="9,5"/>
-      <TextBlock Text="PREVIEW ONLY" VerticalAlignment="Center" FontWeight="Bold" Foreground="#156650"/>
+
+      <CheckBox x:Name="EnableBar" Content="Enable desktop taskbar" Click="EnableClick" FontWeight="SemiBold" Foreground="#156650"/>
      </DockPanel>
-     <TextBlock Text="Try a layout with sample apps. Windows and your desktop stay unchanged." TextWrapping="Wrap" Margin="0,3,0,9" FontSize="12" Foreground="#49556B"/>
+     <TextBlock Text="Sample preview below. The companion sits alongside the Windows taskbar." TextWrapping="Wrap" Margin="0,3,0,9" FontSize="12" Foreground="#49556B"/>
      </StackPanel>
      <local:BarScene x:Name="Scene" Grid.Row="1" AutomationProperties.Name="Sample taskbar"/>
      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"><StackPanel>
@@ -155,22 +156,34 @@
       <ComboBox DockPanel.Dock="Left" Width="138" x:Name="Edge" AutomationProperties.Name="Taskbar edge" SelectionChanged="BarChange" Margin="0,0,18,0"/>
       <CheckBox x:Name="Floating" Content="Floating bar" Checked="BarChange" Unchecked="BarChange"/>
      </DockPanel>
-     <CheckBox x:Name="AllScreens" Content="Show on both sample displays" Checked="BarChange" Unchecked="BarChange"/>
+     <CheckBox x:Name="AllScreens" Content="Show on all displays" Checked="BarChange" Unchecked="BarChange"/>
+     <TextBlock Text="Running apps" Margin="0,6,0,0"/>
+     <ComboBox x:Name="Scope" AutomationProperties.Name="Running apps" SelectionChanged="BarChange"/>
+     <TextBlock Text="One bar follows the island display. Pins are shared. As Windows falls back to screen-local apps if unavailable." TextWrapping="Wrap" FontSize="12" Foreground="#49556B" Margin="0,6"/>
      <TextBlock Text="VISIBILITY AND CONTENTS" Style="{StaticResource Section}"/>
-     <CheckBox x:Name="AutoHide" Content="Auto-hide until simulated hover" Checked="BarChange" Unchecked="BarChange"/>
+     <CheckBox x:Name="AutoHide" Content="Auto-hide until the pointer rests at the work-area edge" Checked="BarChange" Unchecked="BarChange"/>
+     <CheckBox x:Name="HideMax" Content="Hide under maximized windows" Checked="BarChange" Unchecked="BarChange"/>
+     <CheckBox x:Name="HideFull" Content="Hide under fullscreen apps" Checked="BarChange" Unchecked="BarChange"/>
+     <TextBlock Text="Reveal and hide speed"/>
+     <ComboBox x:Name="Speed" AutomationProperties.Name="Reveal and hide speed" SelectionChanged="BarChange"/>
      <CheckBox x:Name="Minimal" Content="Minimal layout with Start and apps only" Checked="BarChange" Unchecked="BarChange"/>
-     <WrapPanel x:Name="Extras">
-      <CheckBox x:Name="ShowMusic" Content="Music artwork     " Checked="BarChange" Unchecked="BarChange"/>
+     <UniformGrid x:Name="Extras" Columns="2">
+      <CheckBox x:Name="ShowMusic" Content="Music artwork" Checked="BarChange" Unchecked="BarChange"/>
       <CheckBox x:Name="ShowClock" Content="Clock and date" Checked="BarChange" Unchecked="BarChange"/>
-     </WrapPanel>
+      <CheckBox x:Name="ShowTimer" Content="Focus timer" Checked="BarChange" Unchecked="BarChange"/>
+      <CheckBox x:Name="ShowBattery" Content="Battery percentage" Checked="BarChange" Unchecked="BarChange"/>
+      <CheckBox x:Name="ShowSound" Content="Sound" Checked="BarChange" Unchecked="BarChange"/>
+      <CheckBox x:Name="ShowNetwork" Content="Network" Checked="BarChange" Unchecked="BarChange"/>
+      <CheckBox x:Name="ShowNotices" Content="Notifications" Checked="BarChange" Unchecked="BarChange"/>
+     </UniformGrid>
+     <TextBlock Text="System controls and clock appear on the primary display. Right-click a desktop app to pin it or close a window." TextWrapping="Wrap" FontSize="12" Foreground="#49556B"/>
      <TextBlock Text="APP PREVIEWS AND MOTION" Style="{StaticResource Section}"/>
      <CheckBox x:Name="Thumbnails" Content="Show a window thumbnail instead of a label" Checked="BarChange" Unchecked="BarChange"/>
-     <CheckBox x:Name="Dock" Content="Magnify the hovered icon" Checked="BarChange" Unchecked="BarChange"/>
+     <CheckBox x:Name="Dock" Content="Magnify the sample icon" Checked="BarChange" Unchecked="BarChange"/>
      <DockPanel Margin="0,9,0,0"><TextBlock Text="Dock size"/><TextBlock HorizontalAlignment="Right" Text="{Binding ElementName=Magnify, Path=Value, StringFormat={}{0:0}%}"/></DockPanel>
      <Slider x:Name="Magnify" AutomationProperties.Name="Dock size" Minimum="110" Maximum="175" IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="5" ValueChanged="BarChange" Margin="0,5,0,5"/>
      <TextBlock Text="Use Simulate hover to try previews and magnification. Reduce motion disables magnification." TextWrapping="Wrap" Margin="0,3,0,9" FontSize="12" Foreground="#49556B"/>
-     <CheckBox Content="Enable desktop taskbar" IsEnabled="False"/>
-     <TextBlock Text="The desktop bar is planned for Phase 6. This preview cannot replace the Windows taskbar." TextWrapping="Wrap" Margin="0,3,0,9" FontSize="12" Foreground="#49556B"/>
+     <TextBlock Text="Magnification is a preview for Phase 8. Windows continues to manage its tray and work area." TextWrapping="Wrap" FontSize="12" Foreground="#49556B"/>
      </StackPanel></ScrollViewer>
     </Grid></TabItem>
     <TabItem Header="Accessibility" x:Name="AccessibilityTab" Tag="text numbers digits tabular keyboard motion animation contrast"><StackPanel Margin="4,0,6,12">

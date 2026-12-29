@@ -56,7 +56,8 @@ public sealed class BarScene : FrameworkElement
             bool tray=!bar.Minimal&&!secondary;
             bool dock=hover&&bar.Dock;
             double extra=dock?24*(bar.Magnification/100d-1):0;
-            double length=190+extra+(tray?42+(bar.Music?42:0)+(bar.Clock?56:0):0);
+            double length=190+extra+(bar.Minimal?0:(bar.Music?42:0)+(bar.Timer?46:0)+(bar.Battery?40:0))
+                +(tray?(bar.Sound?36:0)+(bar.Network?36:0)+(bar.Notices?36:0)+(bar.Clock?48:0):0);
             double ratio=Math.Min(Math.Min(1,(space-12)/length),side?w/206:(h-9)/158);
             double depth=46+extra;
             double gap=bar.Floating?8:0;
@@ -101,7 +102,12 @@ public sealed class BarScene : FrameworkElement
                     }
                     pos+=32;
                 }
-                if(tray){
+                void Detail(string text,double advance,bool symbol=false)
+                {
+                    Text(text,side?0:pos,side?pos:0,symbol?16:11,Brushes.White,symbol);
+                    pos+=advance;
+                }
+                if(!bar.Minimal){
                     if(bar.Music){
                         double cx=side?0:pos,cy=side?pos:0;
                         Tile(cx,cy,26,new LinearGradientBrush(Color.FromRgb(247,161,129),Color.FromRgb(127,95,198),75));
@@ -110,12 +116,18 @@ public sealed class BarScene : FrameworkElement
                         c.DrawLine(new Pen(dark,3),new Point(cx-1,cy),new Point(cx+10,cy+6));
                         pos+=42;
                     }
-                    Text("\uE767",side?0:pos,side?pos:0,16,Brushes.White,true);
-                    pos+=side?36:44;
+                    if(bar.Timer)Detail("25:00",46);
+                    if(bar.Battery)Detail("84%",40);
+                }
+                if(tray){
+                    if(bar.Network)Detail("\uE701",36,true);
+                    if(bar.Sound)Detail("\uE767",36,true);
                     if(bar.Clock){
                         Text("09:41",side?0:pos,(side?pos:0)-7,12,Brushes.White);
                         Text("MON",side?0:pos,(side?pos:0)+7,9,muted);
+                        pos+=48;
                     }
+                    if(bar.Notices)Detail("\uE91C",36,true);
                 }
             }
             c.Pop();c.Pop();c.Pop();c.Pop();

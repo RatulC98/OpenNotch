@@ -20,10 +20,10 @@ internal static class Smoke
         var app=new Application();
         var bg=new Window{Title="OpenNotch test surface",WindowStyle=WindowStyle.None,
             ResizeMode=ResizeMode.NoResize,Background=Brushes.SlateGray,
-            Width=510,Height=280,Topmost=true,ShowActivated=false,ShowInTaskbar=false};
+            Width=510,Height=280,Topmost=true,ShowActivated=false,ShowInTaskbar=true};
         var wa=SystemParameters.WorkArea;
         bg.Left=wa.Left+(wa.Width-bg.Width)/2;bg.Top=wa.Top+90;
-        var timeout=new DispatcherTimer{Interval=TimeSpan.FromSeconds(22)};
+        var timeout=new DispatcherTimer{Interval=TimeSpan.FromSeconds(55)};
         timeout.Tick+=(_,_)=>app.Shutdown();
         timeout.Start();
         app.Run(bg);
@@ -84,7 +84,7 @@ internal static class Smoke
         Assert(!Directory.EnumerateFiles(Store.Root,"*.tmp").Any(),"No temporary preferences left after save");
         File.WriteAllText(preferences,"""{"Schema":2,"Offset":-71,"Inset":16,"Monitor":"DISPLAY2","Hover":false,"ReduceMotion":true,"Theme":"Amber","Fullscreen":"Slim","Compact":true}""");
         var migrated=Preferences.Load(new());
-        Assert(migrated==new Preferences("DISPLAY2",-71,16,false,true,false,"Amber",true,"Slim",3),"0.4 fixture retains placement, hover, motion and accent");
+        Assert(migrated==new Preferences("DISPLAY2",-71,16,false,true,false,"Amber",true,"Slim",4),"0.4 fixture retains placement, hover, motion and accent");
         var revised=migrated with{Bar=new BarPreview("Right",Dock:true),Attached=true,Wave=true,Scale=125};
         revised.Save();
         Assert(Preferences.Load(new())==revised,"Phase 5 preferences round-trip");
@@ -94,6 +94,13 @@ internal static class Smoke
             Assert(bounds.Y==0 && !path.FillContains(new Point(3,14)) && path.FillContains(new Point(220,3)),
                 $"Attachment and shoulder cutout at {factor:P0}");
         }
+        File.WriteAllText(preferences,"""{"Schema":3,"Bar":{"Edge":"Left","Floating":true,"Clock":false}}""");
+        var phase5=Preferences.Load(new());
+        Assert(!phase5.BarEnabled && phase5.Bar is {Edge:"Left",Floating:true,Clock:false,HideFull:true},"Phase 5 preview upgrades without enabling the companion");
+        var phase6=phase5 with{BarEnabled=true,Pins=[Environment.ProcessPath!]};
+        phase6.Save();
+        var fromDisk=Preferences.Load(new());
+        Assert(fromDisk.BarEnabled && fromDisk.Pins!.Single()==Environment.ProcessPath,"Persist companion opt-in and shared pin");
         var date=DateTimeOffset.UnixEpoch;
         var focus=new Focus(1).Toggle(date);
         Assert(focus.Left(date.AddSeconds(20))==40,"Deterministic countdown");
@@ -118,6 +125,110 @@ internal static class Smoke
         Assert(new SongInfo(Playing:true,Position:1,Length:4,Rate:2,Stamp:1000).At(2000)==3,"Timeline interpolation follows playback rate");
         var fallback=state.Reduce(Signal.GraphicsError,500);
         Assert(fallback.Software && fallback==fallback.Reduce(Signal.GraphicsError,501),"Single renderer fallback per process");
+    }
+    static async Task TestBar(App app,nint other,int pid,Screen screen)
+    {
+        var area=screen.WorkingArea;
+        var dpi=Desktop.Scale(screen);
+        var task=BarTasks.List().Single(w=>w.Handle==other && w.Pid==pid);
+        Assert(task.Title=="OpenNotch test surface" && BarTasks.CanPin(task.Key),"Enumerate only the known fixture by HWND and PID, with its full executable identity");
+        var sibling=task with{Handle=1234,Display="test"};
+        var local=BarTasks.Group([task,sibling],[task.Key],screen.DeviceName,false);
+        var all=BarTasks.Group([task,sibling],[task.Key],screen.DeviceName,true);
+        Assert(local is [{Pinned:true,Windows.Length:1}] && all is [{Windows.Length:2}],"Shared pin, local tasks and grouped all-display mode");
+        Assert(BarTasks.Group([], [task.Key],screen.DeviceName,true) is [{Pinned:true,Windows.Length:0}],"Pin survives last window closing");
+        Assert(!BarTasks.CanPin(@"\\server\file.exe") && !BarTasks.CanPin("notepad.exe /arg"),"Only absolute local executable paths can be pinned");
+        var p=new BarPreview();
+        var normal=BarLayout.Create(area,"Bottom",dpi,false,default);
+        var avoid=BarLayout.Create(new(-1920,0,1920,1080),"Left",1.5,false,new(-1920,0,250,280));
+        Assert(avoid.Area.Top==280 && avoid.Place(8).Y>=280,"Avoid attached island at negative monitor origin and 150% DPI");
+        using(var bar=new CompanionBar(app)){
+            foreach(string edge in new[]{"Bottom","Left","Right"}){
+                var layout=BarLayout.Create(area,edge,dpi,edge=="Right",default);
+                bar.Update(layout,p with{Edge=edge,Floating=layout.Floating},true,local,false);
+                await Task.Delay(110);
+                var expected=layout.Place(bar.Row.Children.Count);
+                var hwnd=new WindowInteropHelper(bar).Handle;
+                Desktop.GetWindowRect(hwnd,out var r);
+                Assert(bar.IsVisible && r.L==expected.X && r.T==expected.Y && r.R-r.L==expected.Width && r.B-r.T==expected.Height,
+                    edge+" real companion bounds");
+                Assert(Desktop.WindowFromPoint(new((r.L+r.R)/2,(r.T+r.B)/2))==hwnd && screen.WorkingArea==area,edge+" native input without work-area reservation");
+                Capture(bar,"companion-"+edge);
+            }
+            bar.Update(normal,p,true,local,false);await Task.Delay(90);
+            Audit(bar,"Companion");
+            bar.Choose(local[0],(FrameworkElement)bar.Row.Children[1],false);
+            await Task.Delay(130);
+            var view=bar.Chooser!;
+            Assert(view.IsVisible && view.Registered==1,"DWM thumbnail registered for the test fixture");
+            bar.Dismiss();
+            Assert(view.Registered==0 && bar.Chooser==null,"Chooser releases its DWM handle");
+            bar.Update(normal,p with{AutoHide=true},true,local,true);
+            bar.Update(normal,p with{AutoHide=true},true,local,false);
+            var box=normal.Place(bar.Row.Children.Count);
+            Assert(!bar.IsVisible && normal.AtEdge(new(box.X+10,area.Bottom-1),box) && !normal.AtEdge(new(box.X+10,area.Bottom-12),box),"Hidden bar owns no input surface and uses a bounded reveal zone");
+            bar.Transition(true);
+            Assert(bar.IsVisible && bar.State==BarState.Visible,"Reduced motion reveals instantly");
+            bar.Transition(false);
+            Assert(!bar.IsVisible,"Hide removes the whole companion window");
+            app.Options=app.Options with{ReduceMotion=false};
+            bar.Update(normal,p with{AutoHide=true,Speed="Fast"},true,local,false);
+            bar.Transition(true);await Task.Delay(190);
+            Assert(bar.IsVisible,"Reveal transition reaches a visible window");
+            bar.Transition(false);await Task.Delay(190);
+            Assert(!bar.IsVisible,"Fade-out releases the native surface");
+            app.Options=app.Options with{ReduceMotion=true};
+            var narrow=normal with{Area=new(area.Left,area.Top,240,260),Dpi=1};
+            bar.Update(narrow,p,true,local,false);
+            Assert(bar.Row.Children.Count==narrow.Capacity && System.Windows.Automation.AutomationProperties.GetName(bar.Row.Children[^1])=="More","Overflow appears before clipping");
+            bar.Update(normal,p with{Minimal=true},false,local,false);
+            Assert(bar.Row.Children.Count==2,"Minimal mode shows Start plus app group");
+            bar.Update(normal,p,false,local,false);
+            Assert(bar.Row.Children.Count==5,"Secondary bar omits primary tray controls");
+            bar.Update(normal,p,true,local,true);
+            Assert(!bar.IsVisible,"Suppression removes native companion");
+        }
+        Assert(task.Key.Equals(Environment.ProcessPath,StringComparison.OrdinalIgnoreCase),"Launch fixture identity matches this test executable");
+        using(var launched=Process.GetProcessById(BarTasks.Launch(task.Key))){
+            try{
+                TaskEntry? fixture=null;
+                for(int i=0;i<40 && fixture==null;i++){
+                    await Task.Delay(100);
+                    fixture=BarTasks.List().FirstOrDefault(t=>t.Pid==launched.Id && t.Title==task.Title);
+                }
+                Assert(fixture!=null,"Launch a pinned test desktop app");
+                var pair=BarTasks.Group([task,fixture!],[task.Key],screen.DeviceName,true);
+                Assert(pair is [{Windows.Length:2}],"Group two live fixture windows under one pin");
+                using var host=new CompanionBar(app);
+                host.Update(normal,p,true,pair,false);
+                await Task.Delay(130);
+                host.Choose(pair[0],(FrameworkElement)host.Row.Children[1],false);
+                await Task.Delay(160);
+                var preview=host.Chooser!;
+                Assert(preview.Registered==2,"Two live DWM previews in the group chooser");
+                host.Dismiss();
+                host.FocusBar();await Task.Delay(120);
+                bool focused=host.IsActive;
+                bool accepted=BarTasks.Act(fixture!);
+                for(int retry=0;retry<20 && Desktop.GetForegroundWindow()!=fixture!.Handle;retry++)await Task.Delay(40);
+                File.AppendAllText("checks.txt",$"Test host active = {focused}, foreground request accepted = {accepted}\n");
+                Assert(Desktop.GetForegroundWindow()==fixture!.Handle,"Switch to the launched test app");
+                Assert(BarTasks.Act(fixture!,true),"Request normal close on the test app");
+                await launched.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(6));
+                Assert(!BarTasks.Alive(fixture!) && !BarTasks.Act(fixture!),"Reject stale task after process exit");
+                host.Update(normal,p,true,local,false);
+                Assert(host.Row.Children.Count==9,"App removal preserves other companion controls");
+            }finally{if(!launched.HasExited)launched.CloseMainWindow();}
+        }
+        var original=app.Options;
+        app.Options=original with{BarEnabled=true,Bar=p};
+        app.Bars.Update(app,false,true);
+        Assert(app.Windows.OfType<CompanionBar>().Count()==1,"Manager enables one companion");
+        app.Bars.Update(app,true);
+        Assert(!app.Windows.OfType<CompanionBar>().Any(),"Session lock tears down all bars");
+        app.Bars.Update(app,false,true);
+        app.Options=original;app.Bars.Update(app,false);
+        Assert(!app.Windows.OfType<CompanionBar>().Any() && app.Surface.IsVisible && screen.WorkingArea==area,"Disable leaves island and native work area intact");
     }
     internal static async void Run(App app,Process bg,nint foreground)
     {
@@ -242,6 +353,7 @@ internal static class Smoke
                 app.Preview=new SongInfo("Alpine glow","Juniper Valley",false,true,true,true,true,74,224,1,Environment.TickCount64);
             }
             app.Apply(original);island.Expand(false,true);
+            await TestBar(app,other,bg.Id,screen);
             app.Sound.Dispose();app.Sound=null;
             app.Preview=null;
             island.Hide();
