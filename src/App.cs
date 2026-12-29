@@ -96,6 +96,11 @@ internal sealed partial class App : Application
         settings.Activate();
         Desktop.SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(settings).Handle);
     }
+    internal void SavePreview(BarPreview preview)
+    {
+        Options=Options with{Bar=preview.Valid()};
+        if(!Probe){saveDelay.Stop();saveDelay.Start();}
+    }
     internal void Apply(Preferences next)
     {
         Options=next.Valid();
@@ -112,6 +117,3 @@ internal sealed partial class App : Application
         base.OnExit(e);
     }
 }
-
-
-

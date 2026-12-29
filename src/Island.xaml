@@ -10,16 +10,16 @@
    </Border>
   </ControlTemplate>
   <Style TargetType="Slider">
-   <Setter Property="Height" Value="24"/>
+   <Setter Property="Foreground" Value="{DynamicResource Accent}"/><Setter Property="Height" Value="24"/><Setter Property="Background" Value="#38414E"/>
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
     <Grid Background="Transparent" x:Name="trackHost">
      <Track x:Name="PART_Track" Orientation="Horizontal">
-      <Track.DecreaseRepeatButton><RepeatButton Focusable="False" Background="{DynamicResource Accent}" Template="{StaticResource Rail}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
+      <Track.DecreaseRepeatButton><RepeatButton Focusable="False" Background="{TemplateBinding Foreground}" Template="{StaticResource Rail}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
       <Track.Thumb><Thumb Focusable="False" Width="12" Height="24"><Thumb.Template><ControlTemplate TargetType="Thumb">
        <Grid Background="Transparent"><Ellipse Fill="#F4FAFC" Width="12" Height="12"/></Grid>
       </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
-      <Track.IncreaseRepeatButton><RepeatButton Focusable="False" Background="#38414E" Template="{StaticResource Rail}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton>
+      <Track.IncreaseRepeatButton><RepeatButton Focusable="False" Background="{TemplateBinding Background}" Template="{StaticResource Rail}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton>
      </Track>
     </Grid>
     <ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter TargetName="trackHost" Property="Opacity" Value=".36"/></Trigger></ControlTemplate.Triggers>
@@ -42,30 +42,47 @@
   </Style>
   <Geometry x:Key="Bars">M0 6 Q0 4 3 5 L3 13 Q0 15 0 12Z M6 2 Q7.5 -1 9 2 L9 16 Q7.5 19 6 16Z M12 4 Q13.5 1 15 4 L15 14 Q13.5 17 12 14Z M18 7 Q19.5 4 21 7 L21 11 Q19.5 14 18 11Z</Geometry>
  </Window.Resources>
- <Border x:Name="Shell" Background="#0D1015" BorderBrush="#343840" BorderThickness="1" CornerRadius="17" ClipToBounds="True">
-  <Grid>
+ <Grid x:Name="Shell" Background="#0D1015">
+  <Border x:Name="Tint" IsHitTestVisible="False" Opacity=".32"/>
+  <Path x:Name="Rim" Stroke="#505360" StrokeThickness="1.6" IsHitTestVisible="False"/>
+  <Grid x:Name="ContentLayer" HorizontalAlignment="Center" VerticalAlignment="Center">
    <Grid x:Name="Rest" Margin="15,0" Cursor="Hand">
     <Path Data="{StaticResource Bars}" Fill="{DynamicResource Accent}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+    <Image x:Name="MiniArt" Width="22" Height="22" Stretch="UniformToFill" HorizontalAlignment="Left">
+     <Image.Clip><RectangleGeometry Rect="0,0,22,22" RadiusX="6" RadiusY="6"/></Image.Clip>
+    </Image>
     <TextBlock x:Name="Caption" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="29,0,22,0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
     <Path Stroke="#BBC3CD" StrokeThickness="1.6" Data="M0 0 L4 4 8 0" HorizontalAlignment="Right" VerticalAlignment="Center"/>
    </Grid>
-   <Grid x:Name="Card" Width="348" Height="188" Visibility="Collapsed">
+   <Grid x:Name="Card" Width="344" Height="188" Visibility="Collapsed">
     <Grid Height="26" VerticalAlignment="Top">
      <StackPanel Orientation="Horizontal">
-      <Path Data="{StaticResource Bars}" Fill="{DynamicResource Accent}" VerticalAlignment="Center"/>
-      <TextBlock Text="OpenNotch" FontSize="14" Margin="9,2,10,0" FontWeight="SemiBold"/>
-      <Button x:Name="FocusButton" Width="147" Height="26" Click="TimerClick" Background="#212B31" AutomationProperties.Name="Start or pause focus timer">
-       <TextBlock x:Name="TimerLabel" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource Accent}"/>
-      </Button>
+      <Button Click="MusicPage" Width="34" Height="26" Background="Transparent" AutomationProperties.Name="Music" ToolTip="Music"><TextBlock x:Name="MusicGlyph" FontFamily="Segoe MDL2 Assets" Text="&#xE8D6;" FontSize="16"/></Button>
+      <Button Click="TimerPage" Width="34" Height="26" Background="Transparent" AutomationProperties.Name="Focus timer" ToolTip="Focus timer"><TextBlock x:Name="FocusGlyph" FontFamily="Segoe MDL2 Assets" Text="&#xE916;" FontSize="16"/></Button>
+      <TextBlock x:Name="RailLabel" Margin="9,0" VerticalAlignment="Center" FontSize="12" Foreground="#BBC3CD"/>
      </StackPanel>
      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
       <Button Click="Configure" AutomationProperties.Name="Settings" Width="30" Height="26" Background="Transparent"><TextBlock Foreground="#CAD2DA" FontFamily="Segoe MDL2 Assets" Text="&#xE713;" FontSize="16"/></Button>
       <Button Click="Dismiss" AutomationProperties.Name="Collapse" Width="30" Height="26" Background="Transparent"><Path Stroke="#CAD2DA" StrokeThickness="1.6" Data="M0 5 L5 0 10 5"/></Button>
      </StackPanel>
     </Grid>
-    <Grid VerticalAlignment="Top" Height="84" Margin="0,40,0,0">
-     <Image x:Name="Art" Stretch="UniformToFill" Width="84" Height="84" HorizontalAlignment="Left"><Image.Clip><RectangleGeometry Rect="0,0,84,84" RadiusX="15" RadiusY="15"/></Image.Clip></Image>
-     <Canvas x:Name="Fallback" Width="84" Height="84" HorizontalAlignment="Left">
+    <Grid x:Name="TimerPanel" Margin="0,28,0,0" Visibility="Collapsed">
+     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock x:Name="TimerDigits" FontSize="34" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+      <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+       <Button x:Name="FocusButton" Width="145" Height="32" Click="TimerClick" Background="{DynamicResource Accent}" AutomationProperties.Name="Start, pause or dismiss focus timer">
+        <TextBlock x:Name="TimerLabel" FontWeight="SemiBold" Foreground="#0D1015"/>
+       </Button>
+       <Button Click="ResetFocus" Width="68" Height="32" Margin="6,0" AutomationProperties.Name="Reset timer"><TextBlock Foreground="White" Text="Reset"/></Button>
+      </StackPanel>
+     </StackPanel>
+    </Grid>
+    <Grid x:Name="MusicPanel" Margin="0,28,0,0">
+     <Grid Margin="0,0,0,46">
+      <Viewbox x:Name="CoverBox" Width="80" Height="80" HorizontalAlignment="Left">
+       <Grid Width="90" Height="90">
+     <Image x:Name="Art" Stretch="UniformToFill" Width="84" Height="84" HorizontalAlignment="Left" VerticalAlignment="Top"><Image.Clip><RectangleGeometry Rect="0,0,84,84" RadiusX="15" RadiusY="15"/></Image.Clip></Image>
+     <Canvas x:Name="Fallback" Width="84" Height="84" HorizontalAlignment="Left" VerticalAlignment="Top">
       <Canvas.Clip><RectangleGeometry Rect="0,0,84,84" RadiusX="15" RadiusY="15"/></Canvas.Clip>
       <Rectangle Width="84" Height="84"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint=".35,1"><GradientStop Color="#35418A"/><GradientStop Color="#E58A99" Offset=".48"/><GradientStop Color="#FFCA8F" Offset=".75"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
       <Ellipse Width="27" Height="27" Canvas.Top="15" Canvas.Left="39" Fill="#FFF2C2"/>
@@ -75,24 +92,39 @@
       <Path Fill="#10182D" Data="M0 59 L20 69 46 74 84 57 84 84 0 84Z"/>
       <Path Fill="#FFEFCE" Data="M14 16 h2 v2 h-2Z M27 10 h1 v1 h-1Z M72 17 h1 v1 h-1Z"/>
      </Canvas>
-     <StackPanel Margin="100,4,0,0">
-      <TextBlock x:Name="Song" TextTrimming="CharacterEllipsis" FontSize="19" FontWeight="SemiBold"/>
-      <TextBlock x:Name="Artist" TextTrimming="CharacterEllipsis" FontSize="13" Foreground="#ADB5C2"/>
-      <Grid Margin="0,8,0,0">
+
+        <Border CornerRadius="11" Width="24" Height="24" Background="#222731" BorderThickness="2" BorderBrush="#101218" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+         <TextBlock x:Name="SourceBadge" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+       </Grid>
+      </Viewbox>
+      <StackPanel x:Name="Details" Margin="88,0,124,0" VerticalAlignment="Center">
+       <TextBlock x:Name="Song" TextTrimming="CharacterEllipsis" FontSize="17" FontWeight="SemiBold"/>
+       <TextBlock x:Name="Artist" TextTrimming="CharacterEllipsis" FontSize="13" Foreground="{DynamicResource Accent}"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+     <Button Width="30" Height="30" x:Name="PrevButton" Click="Previous" AutomationProperties.Name="Previous track"><Path Fill="White" Data="M0 0 H2 V14 H0Z M3 7 L13 0 V14Z"/></Button>
+     <Button Click="Play" x:Name="PlayButton" Width="44" Height="44" Margin="3,0" Background="{DynamicResource Accent}"><Path x:Name="PlaySymbol" Fill="#0D1015"/></Button>
+     <Button Width="30" Height="30" x:Name="NextButton" Click="Next" AutomationProperties.Name="Next track"><Path Fill="White" Data="M0 0 L10 7 0 14Z M11 0 H13 V14 H11Z"/></Button>
+
+      </StackPanel>
+     </Grid>
+     <Grid VerticalAlignment="Bottom" Height="48">
+      <Path x:Name="WaveLine" IsHitTestVisible="False" StrokeThickness="2.3" Stroke="{DynamicResource Accent}" Margin="6,0" StrokeLineJoin="Round"/>
+      <Slider x:Name="Position" VerticalAlignment="Top" Focusable="False" Foreground="{DynamicResource Accent}" AutomationProperties.Name="Playback position"
+       IsMoveToPointEnabled="True" PreviewMouseLeftButtonDown="BeginSeek" PreviewMouseLeftButtonUp="EndSeek" LostMouseCapture="LoseSeek" PreviewMouseMove="Scrub"/>
+      <Grid Height="24" VerticalAlignment="Bottom">
        <TextBlock x:Name="TimeCode" FontSize="11" VerticalAlignment="Center" Foreground="#CCD4DB"/>
-       <Slider x:Name="Position" Margin="50,0,0,0" Focusable="False" Foreground="{DynamicResource Accent}" AutomationProperties.Name="Playback position"
-        IsMoveToPointEnabled="True" PreviewMouseLeftButtonDown="BeginSeek" PreviewMouseLeftButtonUp="EndSeek" LostMouseCapture="LoseSeek" PreviewMouseMove="Scrub"/>
+       <TextBlock x:Name="Remaining" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#CCD4DB"/>
+       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+     <Button x:Name="MuteButton" Click="Mute" Width="24" Height="24" Background="Transparent" Margin="0,0,6,0" AutomationProperties.Name="Toggle mute"><TextBlock x:Name="MuteIcon" Foreground="White" FontFamily="Segoe MDL2 Assets"/></Button>
+     <Slider x:Name="Volume" Width="96" Maximum="100" Focusable="False" IsMoveToPointEnabled="True" AutomationProperties.Name="System volume" VerticalAlignment="Center" ValueChanged="AdjustVolume" PreviewMouseLeftButtonDown="VolumeDown" PreviewMouseMove="Scrub" PreviewMouseLeftButtonUp="VolumeUp"/>
+
+       </StackPanel>
       </Grid>
-     </StackPanel>
+     </Grid>
     </Grid>
-    <StackPanel VerticalAlignment="Bottom" Height="50" Orientation="Horizontal" HorizontalAlignment="Left">
-     <Button x:Name="PrevButton" Click="Previous" AutomationProperties.Name="Previous track"><Path Fill="White" Data="M0 0 H2 V14 H0Z M3 7 L13 0 V14Z"/></Button>
-     <Button Click="Play" x:Name="PlayButton" Width="50" Height="50" Margin="10,0" Background="{DynamicResource Accent}"><Path x:Name="PlaySymbol" Fill="#0D1015"/></Button>
-     <Button x:Name="NextButton" Click="Next" AutomationProperties.Name="Next track"><Path Fill="White" Data="M0 0 L10 7 0 14Z M11 0 H13 V14 H11Z"/></Button>
-     <Button x:Name="MuteButton" Click="Mute" Margin="20,0,8,0" AutomationProperties.Name="Toggle mute"><TextBlock x:Name="MuteIcon" Foreground="White" FontFamily="Segoe MDL2 Assets"/></Button>
-     <Slider x:Name="Volume" Width="130" Maximum="100" Focusable="False" IsMoveToPointEnabled="True" AutomationProperties.Name="System volume" VerticalAlignment="Center" ValueChanged="AdjustVolume" PreviewMouseLeftButtonDown="VolumeDown" PreviewMouseMove="Scrub" PreviewMouseLeftButtonUp="VolumeUp"/>
-    </StackPanel>
    </Grid>
   </Grid>
- </Border>
+ </Grid>
 </Window>

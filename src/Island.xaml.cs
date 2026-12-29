@@ -83,8 +83,14 @@ internal partial class Island : Window
         scale=Desktop.Scale(screen);
         Resources["Accent"]=new SolidColorBrush((Color)ColorConverter.ConvertFromString(
             SystemParameters.HighContrast?"#FFFFFF":p.Theme switch {"Iris"=>"#C0AEFF","Amber"=>"#FFC46C","Contrast"=>"#FFFFFF",_=>"#74F1C4"}));
+        System.Windows.Documents.Typography.SetNumeralAlignment(ContentLayer,p.Tabular?FontNumeralAlignment.Tabular:FontNumeralAlignment.Proportional);
+        Card.Width=p.Shallow?366:344;
+        Card.Height=p.Shallow?152:188;
+        CoverBox.Height=CoverBox.Width=p.Shallow?66:80;
+        Details.Margin=new Thickness(CoverBox.Width+8,0,120,0);
+        SelectPanel(timerPage);
         dwell.Stop();grace.Stop();clock.Stop();
-        if(p.Hidden || app.State.Hidden){expanded=false;EndAnimation();Hide();Art.Source=null;Artist.Text=Song.Text=Caption.Text="";return;}
+        if(p.Hidden || app.State.Hidden){expanded=false;EndAnimation();Hide();Art.Source=MiniArt.Source=null;Tint.Background=null;SourceBadge.Text="";SourceBadge.ToolTip=null;Artist.Text=Song.Text=Caption.Text="";return;}
         if(app.Slim)expanded=false;
         Tick(); UpdateCard();
         if(!IsVisible){frame=Strip?Frame.Strip:Frame.Idle;PaintFrame();Show();UpdateTime();}
@@ -107,14 +113,45 @@ internal partial class Island : Window
     {
         if(!IsVisible)return;
         if(app.Timer.Active && !app.Slim && app.State.Feedback==null)Caption.Text=TimerText();
-        TimerLabel.Text=app.State.Done?"✓  Done   ·   Dismiss":app.State.Flash?.Text??
-            (app.Timer.Active?(app.Timer.Paused>0?"▶  ":"Ⅱ  ")+TimerText():$"◷  Focus   ·   {app.Timer.Minutes} min");
+        TimerDigits.Text=app.State.Done?"Complete":OpenNotch.Focus.Format(app.Seconds);
+        TimerLabel.Text=app.State.Done?"Dismiss":app.Timer.Until!=null?"Pause":app.Timer.Paused>0?"Resume":"Start focus";
+        RailLabel.Text=timerPage?"Focus timer":app.State.Done?"Focus complete":app.Timer.Active?TimerText():"Now playing";
         if(!app.State.Seeking){
             var m=app.Song;
             Position.Maximum=Math.Max(1,m.Length);
             Position.Value=m.At(Environment.TickCount64);
-            TimeCode.Text=m.Length>0?OpenNotch.Focus.Format((int)Position.Value):"—";
+            Timeline();
         }
+    }
+    bool timerPage;
+    void SelectPanel(bool focus)
+    {
+        timerPage=focus;
+        MusicPanel.Visibility=focus?Visibility.Collapsed:Visibility.Visible;
+        TimerPanel.Visibility=focus?Visibility.Visible:Visibility.Collapsed;
+        MusicGlyph.Foreground=focus?Brushes.LightGray:(Brush)Resources["Accent"];
+        FocusGlyph.Foreground=focus?(Brush)Resources["Accent"]:Brushes.LightGray;
+        UpdateTime();
+    }
+    void MusicPage(object s,RoutedEventArgs e)=>SelectPanel(false);
+    void TimerPage(object s,RoutedEventArgs e)=>SelectPanel(true);
+    void ResetFocus(object s,RoutedEventArgs e)=>app.FocusAction(app.Timer.Minutes);
+    void Timeline()
+    {
+        var m=app.Song;
+        TimeCode.Text=m.Length>0?OpenNotch.Focus.Format((int)Position.Value):"—";
+        Remaining.Text=m.Length>0?"−"+OpenNotch.Focus.Format((int)Math.Max(0,m.Length-Position.Value)):"—";
+        bool wave=app.Options.Wave && m.Playing && m.Length>0;
+        Position.Foreground=wave?Brushes.Transparent:(Brush)Resources["Accent"];
+        if(!wave || !expanded || timerPage){WaveLine.Data=null;return;}
+        var path=new StreamGeometry();
+        using(var c=path.Open()){
+            c.BeginFigure(new Point(0,12),false,false);
+            double end=(Card.Width-12)*Position.Value/Position.Maximum;
+            for(double x=1;x<=end;x++)c.LineTo(new Point(x,12+3*Math.Sin(x*.42)),true,false);
+        }
+        path.Freeze();
+        WaveLine.Data=path;
     }
     static readonly Geometry PlayingShape=Shape("M0 0 H5 V18 H0Z M10 0 H15 V18 H10Z");
     static readonly Geometry PausedShape=Shape("M2 0 L17 9 2 18Z");
@@ -125,6 +162,15 @@ internal partial class Island : Window
         Tick();
         var m=app.Song;
         Song.Text=m.Title;Artist.Text=m.Artist;
+        MiniArt.Source=Strip && !app.Timer.Active && app.State.Feedback==null?m.Cover:null;
+        var source=app.Player?.Sources.FirstOrDefault(a=>a.Id==m.Source).Name;
+        SourceBadge.Text=string.IsNullOrWhiteSpace(source)?"♫":System.Globalization.StringInfo.GetNextTextElement(source);
+        SourceBadge.ToolTip=source;
+        if(!app.Options.Tinted || SystemParameters.HighContrast)Tint.Background=null;
+        else if(Art.Source!=m.Cover || Tint.Background==null)
+            Tint.Background=m.Cover==null
+                ?new LinearGradientBrush(Color.FromRgb(110,74,158),Color.FromRgb(65,26,29),30)
+                :new ImageBrush(m.Cover){Stretch=Stretch.UniformToFill,Viewbox=new Rect(.25,.25,.04,.04)};
         Art.Source=m.Cover;Fallback.Visibility=m.Cover==null?Visibility.Visible:Visibility.Hidden;
         PlaySymbol.Data=m.Playing?PlayingShape:PausedShape;
         AutomationProperties.SetName(PlayButton,m.Playing?"Pause":"Play");
@@ -155,7 +201,7 @@ internal partial class Island : Window
     {
         var x=(e.GetPosition(slider).X-6)/Math.Max(1,slider.ActualWidth-12);
         slider.Value=slider.Maximum*Math.Clamp(x,0,1);
-        if(slider==Position)TimeCode.Text=OpenNotch.Focus.Format((int)slider.Value);
+        if(slider==Position)Timeline();
     }
     void VolumeDown(object s,MouseButtonEventArgs e)
     {
@@ -194,7 +240,8 @@ internal partial class Island : Window
         dwell.Stop();
         if(open && (app.Slim || app.State.Hidden))return;
         expanded=open;
-        target=open?Frame.Full:Strip?Frame.Strip:Frame.Idle;
+        target=open?(app.Options.Shallow?Frame.Low:Frame.Full):Strip?Frame.Strip:Frame.Idle;
+        if(open)UpdateTime();
         EndAnimation();
         if(immediate || frame==target || app.Options.ReduceMotion || !SystemParameters.ClientAreaAnimation)
         {frame=target;PaintFrame();return;}
@@ -212,16 +259,24 @@ internal partial class Island : Window
     void EndAnimation(){animation.Reset();frames.Stop();}
     void PaintFrame()
     {
-        var b=Box.Place(area.Left,area.Top,area.Width,area.Height,scale,frame.W,frame.H,frame.R,app.Options);
+        var p=app.Options;
+        double t=Math.Clamp((frame.H-40)/((p.Shallow?Frame.Low.H:Frame.Full.H)-40),0,1);
+        double zoom=p.Scale/100d*(1+t*(p.OpenScale/100d-1));
+        double radius=frame.R*p.Corners/100d;
+        double width=frame.W+(p.Attached?2*Math.Min(radius*.58,frame.H*.27):0);
+        zoom=Math.Min(zoom,Math.Min(area.Width/width,area.Height/frame.H)/scale);
+        var b=Box.Place(area.Left,area.Top,area.Width,area.Height,scale,width*zoom,frame.H*zoom,radius*zoom,p);
         Width=b.Width/scale; Height=b.Height/scale;
-        Shell.CornerRadius=new CornerRadius(frame.R);
-        double t=Math.Clamp((frame.H-40)/180,0,1);
+        var outline=Outline.Build(b.Width,b.Height,b.Radius,p.Attached);
+        Shell.Clip=Rim.Data=Outline.Path(outline,scale);
+        ContentLayer.Width=frame.W;ContentLayer.Height=frame.H;
+        ContentLayer.LayoutTransform=new ScaleTransform(zoom,zoom);
         Rest.Opacity=Math.Clamp(1-t*3,0,1);
         Rest.Visibility=t<.34?Visibility.Visible:Visibility.Collapsed;
         Card.Visibility=t>.32?Visibility.Visible:Visibility.Collapsed;
         Card.Opacity=Math.Clamp((t-.32)/.68,0,1);
         Card.IsHitTestVisible=t>.95;
-        Desktop.Place(handle,b);
+        Desktop.Place(handle,b,outline);
     }
     void Play(object s,RoutedEventArgs e)=>app.Player?.Command(0);
     void Previous(object s,RoutedEventArgs e)=>app.Player?.Command(-1);

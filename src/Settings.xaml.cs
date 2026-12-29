@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Controls;
 using Screen=System.Windows.Forms.Screen;
 
 namespace OpenNotch;
@@ -24,8 +25,11 @@ internal partial class Settings : Window
         Length.ItemsSource=lengths.Select(n=>$"{n} min").ToArray();
         Policy.ItemsSource=new[]{"Hide","Slim","Show"};
         Themes.ItemsSource=new[]{"Mint","Iris","Amber","Contrast"};
+        Edge.ItemsSource=new[]{"Bottom","Left","Right"};
+        ResetPage.Visibility=Visibility.Collapsed;
         Activated+=(_,_)=>LoadValues();
-        PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape)Close();};
+        PreviewKeyDown+=(_,e)=>{if(e.Key==Key.F && Keyboard.Modifiers==ModifierKeys.Control){Search.Focus();Search.SelectAll();e.Handled=true;}
+            if(e.Key==Key.Escape)Close();};
         app.Changed+=Sync;
         app.Pulse+=UpdateTime;
         Closed+=(_,_)=>{app.Changed-=Sync; app.Pulse-=UpdateTime; if(dragging)app.Send(Signal.SeekEnd);};
@@ -46,7 +50,13 @@ internal partial class Settings : Window
     void StartupClick(object s,RoutedEventArgs e)=>ReadStartup(AtLogin.IsChecked);
     void OnSystem(object sender,RoutedEventArgs e)
     {
-        if(e.OriginalSource!=Tabs || Status==null || !SystemTab.IsSelected)return;
+        if(e.OriginalSource!=Tabs || Status==null)return;
+        ResetPage.Visibility=SystemTab.IsSelected||PlaybackTab.IsSelected||Tabs.SelectedIndex<0?Visibility.Collapsed:Visibility.Visible;
+        if(Tabs.Template.FindName("PageScroll",Tabs) is ScrollViewer scroll){
+            scroll.VerticalScrollBarVisibility=TaskbarTab.IsSelected?ScrollBarVisibility.Disabled:ScrollBarVisibility.Auto;
+            scroll.ScrollToTop();
+        }
+        if(!SystemTab.IsSelected)return;
         ReadStartup();Status.Text=app.Health();
     }
     void UpdateStatus(object sender,RoutedEventArgs e)=>Status.Text=app.Health();
@@ -66,6 +76,14 @@ internal partial class Settings : Window
         Range();
         Offset.Value=p.Offset; Inset.Value=p.Inset;
         Hover.IsChecked=p.Hover;Reduced.IsChecked=p.ReduceMotion;
+        Attached.IsChecked=p.Attached;Inset.IsEnabled=!p.Attached;
+        Overall.Value=p.Scale;ExpandedSize.Value=p.OpenScale;Roundness.Value=p.Corners;
+        Shallow.IsChecked=p.Shallow;Tinted.IsChecked=p.Tinted;Wave.IsChecked=p.Wave;Tabular.IsChecked=p.Tabular;
+        var b=p.Bar??new BarPreview();
+        Edge.SelectedItem=b.Edge;Floating.IsChecked=b.Floating;AllScreens.IsChecked=b.AllScreens;
+        AutoHide.IsChecked=b.AutoHide;Minimal.IsChecked=b.Minimal;ShowMusic.IsChecked=b.Music;ShowClock.IsChecked=b.Clock;
+        Thumbnails.IsChecked=b.Thumbnails;Dock.IsChecked=b.Dock;Magnify.Value=b.Magnification;
+        RenderSample(b);
         Sync();
         ready=true;
     }
@@ -149,13 +167,71 @@ internal partial class Settings : Window
     {
         if(!ready)return;
         ready=false; Range();ready=true;
-        app.Apply(new(Selected?.DeviceName??"",(int)Offset.Value,(int)Inset.Value,Hover.IsChecked==true,
-            Reduced.IsChecked==true,Hidden.IsChecked==true,Themes.SelectedItem as string??"Mint",Compact.IsChecked==true,Policy.SelectedItem as string??"Hide"));
+        Inset.IsEnabled=Attached.IsChecked!=true;
+        app.Apply(app.Options with{
+            Monitor=Selected?.DeviceName??"",Offset=(int)Offset.Value,Inset=(int)Inset.Value,Hover=Hover.IsChecked==true,
+            ReduceMotion=Reduced.IsChecked==true,Hidden=Hidden.IsChecked==true,Theme=Themes.SelectedItem as string??"Mint",
+            Compact=Compact.IsChecked==true,Fullscreen=Policy.SelectedItem as string??"Hide",
+            Attached=Attached.IsChecked==true, Scale=(int)Overall.Value,OpenScale=(int)ExpandedSize.Value,
+            Corners=(int)Roundness.Value,Shallow=Shallow.IsChecked==true,Tinted=Tinted.IsChecked==true,
+            Wave=Wave.IsChecked==true,Tabular=Tabular.IsChecked==true
+        });
+        RenderSample(app.Options.Bar??new());
+    }
+    bool sampleHover;
+    void RenderSample(BarPreview b)
+    {
+        bool motion=!app.Options.ReduceMotion && SystemParameters.ClientAreaAnimation;
+        Extras.IsEnabled=!b.Minimal;
+        Dock.IsEnabled=motion;
+        Magnify.IsEnabled=motion&&b.Dock;
+        Scene.Show(b with{Dock=motion&&b.Dock},sampleHover);
+    }
+    void Sample(object s,RoutedEventArgs e)
+    {
+        sampleHover=!sampleHover;
+        HoverSample.Content=sampleHover?"End hover":"Simulate hover";
+        RenderSample(app.Options.Bar??new());
+    }
+    void BarChange(object s,RoutedEventArgs e)
+    {
+        if(!ready)return;
+        var b=new BarPreview(Edge.SelectedItem as string??"Bottom",Floating.IsChecked==true,AllScreens.IsChecked==true,
+            AutoHide.IsChecked==true,Minimal.IsChecked==true,ShowMusic.IsChecked==true,ShowClock.IsChecked==true,
+            Thumbnails.IsChecked==true,Dock.IsChecked==true,(int)Magnify.Value);
+        RenderSample(b);
+        app.SavePreview(b);
+    }
+    void Center(object s,RoutedEventArgs e)
+    {
+        app.Apply(app.Options with{Offset=0,Attached=true,Hidden=false});
+        LoadValues();
+    }
+    void Filter(object sender,TextChangedEventArgs e)
+    {
+        if(Tabs==null)return;
+        var words=Search.Text.Split(' ',StringSplitOptions.RemoveEmptyEntries);
+        var pages=Tabs.Items.Cast<TabItem>().ToArray();
+        foreach(var page in pages){
+            string keywords=$"{page.Header} {page.Tag}";
+            page.Visibility=words.All(w=>keywords.Contains(w,StringComparison.OrdinalIgnoreCase))?Visibility.Visible:Visibility.Collapsed;
+        }
+        if(Tabs.SelectedItem is not TabItem selected || selected.Visibility!=Visibility.Visible)
+            Tabs.SelectedItem=pages.FirstOrDefault(t=>t.Visibility==Visibility.Visible);
+        Hint.Text=Tabs.SelectedIndex<0?"No matching pages. Clear the search to show all settings.":
+            words.Length>0?"Matching settings pages":"Ctrl + F  ·  Search settings     /     Esc  ·  Close";
     }
     void Previous(object s,RoutedEventArgs e)=>app.Player?.Command(-1);
     void Next(object s,RoutedEventArgs e)=>app.Player?.Command(1);
     void Play(object s,RoutedEventArgs e)=>app.Player?.Command(0);
-    void Reset(object s,RoutedEventArgs e){app.Apply(new());LoadValues();}
+    void Reset(object s,RoutedEventArgs e)
+    {
+        var p=app.Options;
+        if(TaskbarTab.IsSelected)app.SavePreview(new());
+        else if(AccessibilityTab.IsSelected)app.Apply(p with{ReduceMotion=false,Tabular=true});
+        else if(IslandTab.IsSelected)app.Apply(p with{Monitor="",Offset=0,Inset=8,Hover=true,Compact=false,Fullscreen="Hide",Hidden=false,Attached=false});
+        else if(AppearanceTab.IsSelected)app.Apply(p with{Theme="Mint",Scale=100,OpenScale=100,Corners=100,Shallow=false,Tinted=false,Wave=false});
+        LoadValues();
+    }
     void Done(object s,RoutedEventArgs e)=>Close();
 }
-

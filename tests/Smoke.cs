@@ -82,6 +82,18 @@ internal static class Smoke
         var upgraded=Preferences.Load(new());
         Assert(upgraded.Offset==41 && upgraded.Compact && upgraded.Theme=="Iris" && upgraded.Fullscreen=="Hide","Legacy preferences upgrade");
         Assert(!Directory.EnumerateFiles(Store.Root,"*.tmp").Any(),"No temporary preferences left after save");
+        File.WriteAllText(preferences,"""{"Schema":2,"Offset":-71,"Inset":16,"Monitor":"DISPLAY2","Hover":false,"ReduceMotion":true,"Theme":"Amber","Fullscreen":"Slim","Compact":true}""");
+        var migrated=Preferences.Load(new());
+        Assert(migrated==new Preferences("DISPLAY2",-71,16,false,true,false,"Amber",true,"Slim",3),"0.4 fixture retains placement, hover, motion and accent");
+        var revised=migrated with{Bar=new BarPreview("Right",Dock:true),Attached=true,Wave=true,Scale=125};
+        revised.Save();
+        Assert(Preferences.Load(new())==revised,"Phase 5 preferences round-trip");
+        foreach(double factor in new[]{1d,1.5d}){
+            var bounds=Box.Place(0,0,1920,1080,factor,440,174,25,revised);
+            var path=Outline.Path(Outline.Build(bounds.Width,bounds.Height,bounds.Radius,true),factor);
+            Assert(bounds.Y==0 && !path.FillContains(new Point(3,14)) && path.FillContains(new Point(220,3)),
+                $"Attachment and shoulder cutout at {factor:P0}");
+        }
         var date=DateTimeOffset.UnixEpoch;
         var focus=new Focus(1).Toggle(date);
         Assert(focus.Left(date.AddSeconds(20))==40,"Deterministic countdown");
@@ -171,11 +183,65 @@ internal static class Smoke
             Assert(settings.IsVisible,"Settings panel opens");
             settings.Tabs.SelectedIndex=1;await Task.Delay(80);Capture(settings,"appearance");
             Audit(settings,"Appearance");
-            settings.Tabs.SelectedIndex=2;await Task.Delay(150);Capture(settings,"system");
+            settings.Search.Text="dock";
+            Assert(settings.TaskbarTab.IsSelected,"Search finds taskbar by dock setting");
+            settings.Search.Clear();
+            var before=app.Options;
+            settings.HoverSample.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            foreach(string edgeName in new[]{"Bottom","Left","Right"}){
+                settings.Edge.SelectedItem=edgeName;
+                await Task.Delay(90);Capture(settings,"bar-"+edgeName);
+                Assert((app.Options.Bar??new BarPreview()).Edge==edgeName && app.Options with{Bar=before.Bar}==before && screen.WorkingArea==area,
+                    edgeName+" preview changes only sample preferences");
+            }
+            Assert(settings.Scene.ActualHeight>80 && settings.Scene.ActualHeight<=200,"Preview has visible bounds above the options");
+            settings.AutoHide.IsChecked=true;
+            settings.AllScreens.IsChecked=true;
+            settings.Minimal.IsChecked=true;
+            Assert(!settings.Extras.IsEnabled && app.Options.Bar is {AllScreens:true,AutoHide:true,Minimal:true},"Minimal mode keeps secondary choices and disables dependent inputs");
+            settings.ResetPage.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Assert(app.Options.Bar==new BarPreview(),"Taskbar reset restores only preview defaults");
+            Audit(settings,"Taskbar");
+            settings.Tabs.SelectedItem=settings.AccessibilityTab;await Task.Delay(80);Audit(settings,"Accessibility");
+            settings.Tabs.SelectedItem=settings.IslandTab;await Task.Delay(80);Audit(settings,"Island");Capture(settings,"island");
+            settings.Tabs.SelectedItem=settings.SystemTab;await Task.Delay(150);Capture(settings,"system");
             Audit(settings,"System");
             Assert(settings.Status.Text.Contains("OpenNotch"),"Diagnostics display local metrics");
             settings.Close();
             Assert(app.Sound.Level==priorVolume && app.Sound.Muted==priorMute,"Opening settings preserves volume and mute");
+            var original=app.Options;
+            app.Preview=app.Preview! with{Title=new string('W',95),Artist=new string('A',80),Playing=true};
+            app.Apply(original with{Attached=true,Shallow=true,Wave=true,Tinted=true,Scale=100});
+            island.Expand(true,true);await Task.Delay(130);
+            Desktop.GetWindowRect(island.Handle,out var attached);
+            Assert(attached.T==area.Top && Desktop.WindowFromPoint(new(attached.L+2,attached.T+16))!=island.Handle
+                && Desktop.WindowFromPoint(new((attached.L+attached.R)/2,attached.T+15))==island.Handle,"Native shoulder passes input outside the attached surface");
+            Assert(island.WaveLine.Data!=null && island.Art.Source==null,"Playing wave with fallback artwork");
+            Capture(island,"attached-long");
+            app.Preview=app.Preview with{Title="Alpine glow",Artist="Juniper Valley"};
+            app.Apply(app.Options with{Scale=150});await Task.Delay(100);
+            Capture(island,"attached-150");
+            ((System.Windows.Controls.Button)island.FocusGlyph.Parent).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            await Task.Delay(60);Capture(island,"focus");
+            Assert(island.TimerPanel.IsVisible,"Panel rail opens the focus timer");
+            ((System.Windows.Controls.Button)island.MusicGlyph.Parent).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            app.Preview=app.Preview with{Playing=false};
+            foreach(int percent in new[]{100,150}){
+                app.Apply(original with{Scale=percent,Attached=true,Wave=true,Compact=true});
+                island.Expand(true,true);
+                Assert(island.WaveLine.Data==null,"Paused timeline flattens at "+percent+"%");
+                island.Expand(false,true);await Task.Delay(55);
+                Capture(island,"compact-"+percent);
+                app.Send(Signal.Volume,"Volume   64%");await Task.Delay(55);
+                Assert(island.Caption.Text=="Volume   64%","Volume HUD at "+percent+"%");
+                Capture(island,"hud-"+percent);
+                app.Send(Signal.Dismiss);
+                app.Preview=null;
+                app.Apply(app.Options with{Compact=false});await Task.Delay(55);
+                Capture(island,"idle-"+percent);
+                app.Preview=new SongInfo("Alpine glow","Juniper Valley",false,true,true,true,true,74,224,1,Environment.TickCount64);
+            }
+            app.Apply(original);island.Expand(false,true);
             app.Sound.Dispose();app.Sound=null;
             app.Preview=null;
             island.Hide();

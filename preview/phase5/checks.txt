@@ -1,0 +1,94 @@
+PASS  Clean launch has no interrupted startup
+PASS  Simulated interrupted startup triggers recovery
+PASS  Successful startup clears recovery state
+PASS  Invalid primary restores last valid preferences
+PASS  Oversized and invalid settings use safe defaults
+PASS  Legacy preferences upgrade
+PASS  No temporary preferences left after save
+PASS  0.4 fixture retains placement, hover, motion and accent
+PASS  Phase 5 preferences round-trip
+PASS  Attachment and shoulder cutout at 100%
+PASS  Attachment and shoulder cutout at 150%
+PASS  Deterministic countdown
+PASS  Pause, resume and missed deadline
+PASS  Negative origin fullscreen excludes other displays and work area
+PASS  Restored timer recognizes a missed deadline
+PASS  Ten volume events coalesce with exact expiry
+PASS  Power takes priority over volume
+PASS  Timer completion queues during seek
+PASS  Lock clears pending feedback
+PASS  Fullscreen suppression is scoped to selected screen
+PASS  Pin priority and source removal
+PASS  Playing source beats paused source
+PASS  Timeline interpolation follows playback rate
+PASS  Single renderer fallback per process
+PASS  Separate process test window present
+PASS  Negative origin and 150% DPI
+PASS  Clamped at display edge
+PASS  Animation reaches exact target
+PASS  Clock bounds (1202,110) 156x34
+Test surface 395586 (1025,90) overlay 264502 corner 395586 margin 395586
+PASS  Clock center reaches island
+PASS  Clock corner and outer margin reach background app
+PASS  Clock preserves foreground
+PASS  Strip bounds (1158,110) 244x40
+Test surface 395586 (1025,90) overlay 264502 corner 395586 margin 395586
+PASS  Strip center reaches island
+PASS  Strip corner and outer margin reach background app
+PASS  Strip preserves foreground
+PASS  Mid-transition reversal stops frame subscription
+PASS  Panel bounds (1088,110) 384x220
+Test surface 395586 (1025,90) overlay 264502 corner 395586 margin 395586
+PASS  Panel center reaches island
+PASS  Panel corner and outer margin reach background app
+PASS  Panel preserves foreground
+PASS  Island exposes interactive controls
+PASS  Island names and keyboard path audited (10 controls)
+PASS  Focus timer starts
+PASS  Focus timer pauses
+PASS  Hidden mode removes window
+PASS  Restored bounds (1202,110) 156x34
+Test surface 395586 (1025,90) overlay 264502 corner 395586 margin 395586
+PASS  Restored center reaches island
+PASS  Restored corner and outer margin reach background app
+PASS  Restored preserves foreground
+Default audio endpoint available = True
+PASS  Playback exposes interactive controls
+PASS  Playback names and keyboard path audited (17 controls)
+PASS  Settings panel opens
+PASS  Appearance exposes interactive controls
+PASS  Appearance names and keyboard path audited (15 controls)
+PASS  Search finds taskbar by dock setting
+PASS  Bottom preview changes only sample preferences
+PASS  Left preview changes only sample preferences
+PASS  Right preview changes only sample preferences
+PASS  Preview has visible bounds above the options
+PASS  Minimal mode keeps secondary choices and disables dependent inputs
+PASS  Taskbar reset restores only preview defaults
+PASS  Taskbar exposes interactive controls
+PASS  Taskbar names and keyboard path audited (20 controls)
+PASS  Accessibility exposes interactive controls
+PASS  Accessibility names and keyboard path audited (10 controls)
+PASS  Island exposes interactive controls
+PASS  Island names and keyboard path audited (17 controls)
+PASS  System exposes interactive controls
+PASS  System names and keyboard path audited (10 controls)
+PASS  Diagnostics display local metrics
+PASS  Opening settings preserves volume and mute
+PASS  Native shoulder passes input outside the attached surface
+PASS  Playing wave with fallback artwork
+PASS  Panel rail opens the focus timer
+PASS  Paused timeline flattens at 100%
+PASS  Volume HUD at 100%
+PASS  Paused timeline flattens at 150%
+PASS  Volume HUD at 150%
+PASS  Windows media session manager connects
+PASS  Pinned session selected without playback commands
+PASS  Pinned session selected without playback commands
+PASS  Pinned session selected without playback commands
+PASS  Automatic media selection restored
+Detected session count = 3
+p95 immediate layout work 6.458 ms
+PASS  100 cycles of native region checks
+PASS  1,000 accelerated expand/collapse cycles without GDI or USER growth over five objects
+PASS  100 animated cycles completed, p95 first layout update 41.392 ms
