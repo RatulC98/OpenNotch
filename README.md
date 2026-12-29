@@ -1,0 +1,56 @@
+# OpenNotch 0.4.0
+
+Windows x64 · Phase 4 pilot     
+[Interactive performance report](Performance.html)  ·  [Playback](preview/settings.png)  ·  [Appearance](preview/appearance.png)  ·  [System](preview/system.png)
+
+## Run the portable app
+
+Download the **win-x64.zip**, extract the entire folder, then start **OpenNotch.exe**. Keep the runtime files beside the executable. The portable build bundles .NET 10 and requires no installer or administrator rights. The build targets Windows 10 version 2004 or later. The pilot was measured only on the development PC.
+
+For an upgrade, quit the old instance from the tray and extract the new ZIP into a clean folder. Disable login startup before moving a portable copy. Launch the new build and enable that preference again only if you want it. Preferences and timer state persist independently of the release folder. Do not merge old runtime files into a new release. To uninstall, turn off startup, quit from the tray, then remove the extracted folder. The local preferences folder can be kept for a future installation.
+
+## Controls
+
+- **Ctrl+Alt+N** opens settings when the shortcut is available. Right-click the island, left-click the tray icon or launch the program again for other ways in. Escape and Done close settings. Right-click the tray icon to hide, restore or quit.
+- The clock defaults to the top center. When NotchPixel is running on first launch, OpenNotch shifts 390 DIP to the right. Reset appearance returns it to center. Hover for 180 ms or click to open the island. Move away or click its chevron to collapse.
+- **Playback** follows the current Windows player or pins a selected source while connected. Unsupported controls are disabled. The top slider seeks and the bottom slider changes the default audio output volume. The speaker toggles mute. Track art falls back to the original mountain illustration. OpenNotch does not record audio.
+- **Focus timer** offers presets from 1 to 120 minutes. The default is 25 minutes. Start, pause, resume or reset in Playback. The island chip starts and pauses the timer or dismisses feedback. A running timer uses a UTC deadline across sleep and restarts. Completion waits for an active seek and is cleared when hidden. Timer notifications are visual.
+- **Appearance** sets the display, offsets, accent, hover, motion and visibility. Fullscreen apps default to Hide on the selected display. Slim leaves a small clock, and Show keeps the island available. Hiding or locking clears media previews and releases the current player pin.
+- **System** shows local health information and provides Refresh and Reconnect devices. Startup is off by default. Only explicit interaction enables it. Portable startup uses the current user's Run entry named OpenNotch. The MSIX uses its declared Windows startup task. An existing startup entry owned by a different location is left alone.
+
+## Reliability and privacy
+
+Preferences and timer state are kept in `%LOCALAPPDATA%\OpenNotch` for portable builds. Windows may redirect packaged app data. Writes flush a staging file before replacement. Valid backups are tried when a file cannot be read. Preferences are saved after a short delay and on exit. Recovery mode opens settings with media and audio providers paused if the previous startup was interrupted or an unhandled exception was recorded. Use Reconnect devices to resume. Reset appearance resets display, visibility, theme and motion preferences without resetting the timer or login selection.
+
+System diagnostics are local. No telemetry service, camera, microphone, clipboard, network account or administrator permission is required by the portable overlay. The performance tools in tests are separate from the shipping executable. They log counters without media titles, artwork or window names. The media thumbnail reader limits encoded input to 4 MiB and retains a detached 168 × 168 image. Rapid media events are coalesced. Obsolete requests are canceled.
+
+## Build and packaging
+
+Use x64 PowerShell 7, .NET 10 SDK and the x64 Windows SDK build tools. The pilot used SDK 10.0.405 and Windows SDK BuildTools 10.0.26100.9457. Locked NuGet restore covers NAudio.Wasapi and NAudio.Core 2.2.1. Run from the source directory.
+
+```powershell
+dotnet restore src --locked-mode --configfile NuGet.Config
+dotnet build src -c Release --no-restore
+./tests/Run.ps1
+$tools = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64'
+./packaging/Build.ps1 -Tools $tools -Destination ./artifacts
+```
+
+Use a new destination per build. Build.ps1 publishes into a fresh subfolder of src/bin, includes third-party notices and builds both ZIP and MSIX. Packaging validates the manifest and compares every release file after extracting both archives. The build staging subdirectory contains verification copies and is not part of the distribution. To recheck an existing pair, call `./tests/Verify-Packages.ps1 -Packages ./artifacts -Release <published-folder>` with the exact corresponding publish folder.
+
+The **unsigned MSIX** is a Windows 11 lab package with a distinct unsigned identity. It is not a public installer. See [Microsoft's unsigned MSIX instructions](https://learn.microsoft.com/windows/msix/package/unsigned-package) for the Windows test environment. Do not install on a shared machine without authorization. For a signed build, use Build.ps1 with -CertificateThumbprint and a suitable trusted code-signing certificate in CurrentUser/My. That path uses the certificate subject and a separate signed identity. It cannot upgrade the unsigned identity. Verify signing and timestamp policies before public distribution. No signing key or certificate is included.
+
+## Verification
+
+- **tests/Run.ps1** runs on an unlocked Windows desktop. It uses its own temporary preferences and test windows. It tests backup and recovery logic, deterministic event routing, hit areas, focus and accessibility names. It opens the Windows media manager, selects available sources internally and queries the default output without issuing transport or audio changes. It then runs 1,000 accelerated offscreen cycles and 100 normal-duration motion cycles. Results and synthetic previews go to src/bin/smoke.
+- **tests/Measure.ps1** accepts -ProcessId and -Output for the running release. By default it samples every 10 seconds for a 5-minute warm-up followed by 10 minutes of measurement. It does not forcibly trim memory or trigger garbage collection.
+- **tests/Soak.cs** is an optional separate .NET Framework counter sampler. Compile with the Windows Framework64 v4.0.30319 C# compiler. Run the resulting program with four arguments in order, the 0.4.0 process ID, a new CSV filename, duration in seconds up to 28800 and sampling interval in seconds. It stops on process exit or at the deadline. A final row marked Complete indicates that the period finished. It is not installed at sign-in.
+- See [test checks](preview/checks.txt), [stress samples](preview/stress.csv) and [motion samples](preview/motion.csv). The previews use synthetic track information. The test process deliberately does not register a second global shortcut.
+
+Run `./tests/Report.ps1` to regenerate Performance.html from the included idle, media, motion and stress samples. The live endurance log stays in the workspace outside source snapshots.
+
+## Remaining pilot gates
+
+A disposable Windows environment is still needed for MSIX clean install, upgrade and removal, packaged startup permission behavior and a real crash/relaunch check. Verify Narrator, high contrast, mixed-DPI hot unplug, wake, device replacement and actual media commands on controlled hardware. First layout-update times do not measure input-to-photon latency. The accelerated test uses immediate transitions and separate process point queries, not physical pointer input. Long-term resource growth requires the completed endurance run.
+
+
