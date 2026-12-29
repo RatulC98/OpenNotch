@@ -36,7 +36,11 @@ internal sealed class WindowChooser : Window
         Background=new SolidColorBrush(Color.FromRgb(23,26,35));
         var stack=new StackPanel{Margin=new Thickness(6)};
         var scroll=new ScrollViewer{Content=stack,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        Content=scroll;
+        var root=new Grid{Background=Background};
+        root.Children.Add(scroll);
+        Background=Brushes.Transparent;
+        Content=root;
+        owner.Materials.Attach(this,root);
         double dpi=layout.Dpi;
         var area=layout.Area;
         Width=Math.Min(264,area.Width/dpi);

@@ -21,8 +21,30 @@ internal static class Smoke
         var bg=new Window{Title="OpenNotch test surface",WindowStyle=WindowStyle.None,
             ResizeMode=ResizeMode.NoResize,Background=Brushes.SlateGray,
             Width=510,Height=280,Topmost=true,ShowActivated=false,ShowInTaskbar=true};
+        var tile=new DrawingGroup();
+        using(var dc=tile.Open()){
+            dc.DrawRectangle(Brushes.LightSkyBlue,null,new Rect(0,0,48,48));
+            dc.DrawRectangle(Brushes.DarkSlateBlue,null,new Rect(0,0,24,24));
+            dc.DrawRectangle(Brushes.DarkSlateBlue,null,new Rect(24,24,24,24));
+        }
+        bg.Background=new DrawingBrush(tile){TileMode=TileMode.Tile,ViewportUnits=BrushMappingMode.Absolute,Viewport=new Rect(0,0,48,48)};
         var wa=SystemParameters.WorkArea;
         bg.Left=wa.Left+(wa.Width-bg.Width)/2;bg.Top=wa.Top+90;
+        bg.SourceInitialized+=(_,_)=>{
+            var source=HwndSource.FromHwnd(new WindowInteropHelper(bg).Handle)!;
+            source.AddHook((nint hwnd,int msg,nint w,nint l,ref bool handled)=>{
+                if(msg==0x8007 && bg.IsActive){
+                    handled=true;
+                    bg.Dispatcher.InvokeAsync(async ()=>{
+                        var second=new Window{Owner=bg,ShowInTaskbar=false,Width=96,Height=64,Title="Focus fixture"};
+                        second.Show();second.Activate();
+                        await Task.Delay(1550);
+                        second.Close();bg.Activate();
+                    });
+                }
+                return 0;
+            });
+        };
         var timeout=new DispatcherTimer{Interval=TimeSpan.FromSeconds(55)};
         timeout.Tick+=(_,_)=>app.Shutdown();
         timeout.Start();
@@ -84,7 +106,7 @@ internal static class Smoke
         Assert(!Directory.EnumerateFiles(Store.Root,"*.tmp").Any(),"No temporary preferences left after save");
         File.WriteAllText(preferences,"""{"Schema":2,"Offset":-71,"Inset":16,"Monitor":"DISPLAY2","Hover":false,"ReduceMotion":true,"Theme":"Amber","Fullscreen":"Slim","Compact":true}""");
         var migrated=Preferences.Load(new());
-        Assert(migrated==new Preferences("DISPLAY2",-71,16,false,true,false,"Amber",true,"Slim",4),"0.4 fixture retains placement, hover, motion and accent");
+        Assert(migrated==new Preferences("DISPLAY2",-71,16,false,true,false,"Amber",true,"Slim",5),"0.4 fixture retains placement, hover, motion and accent");
         var revised=migrated with{Bar=new BarPreview("Right",Dock:true),Attached=true,Wave=true,Scale=125};
         revised.Save();
         Assert(Preferences.Load(new())==revised,"Phase 5 preferences round-trip");
@@ -101,6 +123,12 @@ internal static class Smoke
         phase6.Save();
         var fromDisk=Preferences.Load(new());
         Assert(fromDisk.BarEnabled && fromDisk.Pins!.Single()==Environment.ProcessPath,"Persist companion opt-in and shared pin");
+        Assert(new Preferences(Material:"broken",Blur:150).Valid() is {Material:"Solid",Blur:100},"Unknown materials and excess blur fail safely");
+        Assert(Materials.Restriction(true,false,false,false,true)=="High contrast" &&
+            Materials.Restriction(false,true,false,false,true)=="Remote session" &&
+            Materials.Restriction(false,false,true,false,true)=="Power saver" &&
+            Materials.Restriction(false,false,false,true,true)=="Software rendering" &&
+            Materials.Restriction(false,false,false,false,false)=="Windows transparency disabled","Material safety rules");
         var date=DateTimeOffset.UnixEpoch;
         var focus=new Focus(1).Toggle(date);
         Assert(focus.Left(date.AddSeconds(20))==40,"Deterministic countdown");
@@ -230,6 +258,25 @@ internal static class Smoke
         app.Options=original;app.Bars.Update(app,false);
         Assert(!app.Windows.OfType<CompanionBar>().Any() && app.Surface.IsVisible && screen.WorkingArea==area,"Disable leaves island and native work area intact");
     }
+    static async Task RecordTestIsland(Island island)
+    {
+        // The probe shows only generated art, track and checkerboard pixels here.
+        using var capture=new WindowFrames(island.Handle);
+        for(int i=0;i<40;i++){
+            await Task.Delay(45);
+            using var frame=capture.Next();
+            if(frame==null)continue;
+            var bounds=new Int32Rect(0,0,frame.ContentSize.Width,frame.ContentSize.Height);
+            var pixels=capture.Crop(frame,bounds,null);
+            var encoder=new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(pixels));
+            using var file=File.Create("glass-recording.png");
+            encoder.Save(file);
+            Assert(true,"Windows capture received the synthetic island during live rendering");
+            return;
+        }
+        throw new Exception("Missing test recording frame");
+    }
     internal static async void Run(App app,Process bg,nint foreground)
     {
         int code=0;
@@ -237,6 +284,8 @@ internal static class Smoke
         {
             File.WriteAllText("checks.txt","");
             Replay();
+            var shader=new LensEffect();shader.Configure(320,110,30,50,true);
+            Assert(true,"Lens shader compiled. WPF tier "+(RenderCapability.Tier>>16));
             var island=app.Surface;
             await Task.Delay(300);
             bg.Refresh();
@@ -250,6 +299,21 @@ internal static class Smoke
             var screen=Screen.PrimaryScreen!;
             var area=screen.WorkingArea;
             var dpi=Desktop.Scale(screen);
+            if(GetWindowThreadProcessId(other,out var fixturePid)!=0 && fixturePid==bg.Id){
+                using var frames=new WindowFrames(other);
+                bool sampled=false;
+                for(int attempt=0;attempt<50;attempt++){
+                    await Task.Delay(40);
+                    using var f=frames.Next();
+                    if(f==null)continue;
+                    var crop=frames.Crop(f,new Int32Rect(15,15,120,60),null);
+                    var pixel=new byte[4];crop.CopyPixels(new Int32Rect(10,10,1,1),pixel,4,0);
+                    sampled=true;
+                    Assert(pixel[3]==255 && pixel[0]>40,"Bounded D3D11 crop from generated test window");
+                    break;
+                }
+                Assert(sampled,"Capture produced at least one frame");
+            }
             void Check(Frame frame,string label)
             {
                 Desktop.GetWindowRect(island.Handle,out var r);
@@ -294,6 +358,29 @@ internal static class Smoke
             Assert(settings.IsVisible,"Settings panel opens");
             settings.Tabs.SelectedIndex=1;await Task.Delay(80);Capture(settings,"appearance");
             Audit(settings,"Appearance");
+            var beforeMaterial=app.Options;
+            foreach(var material in new[]{"Solid","Acrylic","Glass"}){
+                settings.SurfaceChoice.SelectedItem=material;
+                settings.Frost.Value=50;
+                await Task.Delay(120);
+                Assert(!settings.SampleMaterial.Failed && app.Options.Material==material && !app.Materials.Streaming,
+                    material+" sample renders without capture");
+                File.AppendAllText("checks.txt",app.Materials.Status+Environment.NewLine);
+                Capture(settings,"material-"+material);
+                settings.SampleMaterial.Pattern="Checker";
+                settings.SampleMaterial.Draw(0);
+                Capture(settings,"checker-"+material);
+                settings.SampleMaterial.Draw(12);
+                Capture(settings,"shift-"+material);
+                settings.SampleMaterial.Pattern="Spectrum";
+            }
+            foreach(var pattern in new[]{"Dark","Light"}){
+                settings.SampleMaterial.Pattern=pattern;
+                settings.SampleMaterial.Draw(0);
+                Capture(settings,"glass-"+pattern);
+            }
+            settings.SampleMaterial.Pattern="Spectrum";
+            settings.SurfaceChoice.SelectedItem=beforeMaterial.Material;
             settings.Search.Text="dock";
             Assert(settings.TaskbarTab.IsSelected,"Search finds taskbar by dock setting");
             settings.Search.Clear();
@@ -354,6 +441,44 @@ internal static class Smoke
             }
             app.Apply(original);island.Expand(false,true);
             await TestBar(app,other,bg.Id,screen);
+            if(GetWindowThreadProcessId(other,out var glassPid)!=0 && glassPid==bg.Id){
+                var fixture=BarTasks.List().Single(t=>t.Handle==other && t.Pid==bg.Id);
+                app.Apply(original with{Material="Glass",Inset=110});
+                island.Expand(true,true);
+                app.Materials.Select(fixture);
+                BarTasks.Act(fixture);
+                for(int i=0;i<45 && !app.Materials.Status.Contains("Active Glass");i++)await Task.Delay(80);
+                File.AppendAllText("checks.txt","Live test "+app.Materials.Status+Environment.NewLine);
+                Assert(app.Materials.Status.Contains("Active Glass") || app.Materials.Status.Contains("Active Solid"),
+                    "Glass request resolves to a live surface or a system restriction");
+                if(app.Materials.Status.Contains("Active Glass")){
+                    await Task.Delay(120);
+                    Capture(island,"glass-live");
+                    Assert(app.Materials.Streaming,"Window-backed live Glass active");
+                    await RecordTestIsland(island);
+                    using(var glassBar=new CompanionBar(app)){
+                        Acrylic.DwmGetWindowAttribute(other,9,out var bounds,16);
+                        var work=System.Drawing.Rectangle.FromLTRB(bounds.L,bounds.T,bounds.R,bounds.B);
+                        glassBar.Update(BarLayout.Create(work,"Bottom",dpi,false,default),new BarPreview(),true,
+                            BarTasks.Group([fixture],[],screen.DeviceName,true),false);
+                        await Task.Delay(420);
+                        Capture(glassBar,"glass-bar");
+                        Assert(glassBar.Skin.Active=="Glass" && app.Materials.Streaming && glassBar.IsVisible,"Glass shared by island and test companion");
+                    }
+                    PostMessageW(fixture.Handle,0x8007,0,0);
+                    for(int j=0;j<25 && app.Materials.Streaming;j++)await Task.Delay(50);
+                    Assert(fixture.Handle!=Desktop.GetForegroundWindow(),"Fixture switched foreground windows");
+                    Assert(!app.Materials.Streaming && app.Materials.Authorized,"Changing foreground pauses sampling without losing consent");
+                    for(int i=0;i<55 && !app.Materials.Streaming;i++)await Task.Delay(80);
+                    Assert(app.Materials.Streaming,"Returning to the selected window resumes sampling");
+                    app.Materials.Suspend(true);
+                    Assert(!app.Materials.Authorized && !app.Materials.Streaming,"Session lock revokes Glass consent");
+                    app.Materials.Suspend(false);
+                }
+                app.Materials.Stop();
+                Assert(!app.Materials.Authorized && !app.Materials.Streaming,"Stopping Glass releases consent and capture");
+                app.Apply(original);island.Expand(false,true);
+            }
             app.Sound.Dispose();app.Sound=null;
             app.Preview=null;
             island.Hide();
@@ -369,6 +494,7 @@ internal static class Smoke
             File.AppendAllText("checks.txt","Detected session count = "+observer.Sources.Length+Environment.NewLine);
             observer.Dispose();
             if(GetWindowThreadProcessId(other,out var owner)!=0 && owner==bg.Id)PostMessageW(other,16,0,0);
+            if(Environment.GetCommandLineArgs().Contains("--materials-only"))return;
             await island.Stress();
             if(Environment.GetCommandLineArgs().Contains("--motion"))await island.MeasureMotion();
         }

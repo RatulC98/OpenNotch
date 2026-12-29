@@ -14,6 +14,7 @@ namespace OpenNotch;
 internal partial class Island : Window
 {
     readonly App app;
+    readonly SurfaceSkin skin;
     readonly DispatcherTimer dwell=new(){Interval=TimeSpan.FromMilliseconds(180)};
     readonly DispatcherTimer grace=new(){Interval=TimeSpan.FromMilliseconds(350)};
     readonly DispatcherTimer clock=new();
@@ -39,7 +40,7 @@ internal partial class Island : Window
     internal Island(App owner)
     {
         app=owner;
-        InitializeComponent();frames.Tick+=RenderStep;
+        InitializeComponent();skin=app.Materials.Attach(this,Shell,Rim);frames.Tick+=RenderStep;
         dwell.Tick+=(_,_)=>{dwell.Stop(); if(IsMouseOver && app.Options.Hover) Expand(true);};
         grace.Tick+=(_,_)=>{
             if(MenuOpen || IsMouseCaptureWithin || Mouse.LeftButton==MouseButtonState.Pressed) return;
@@ -51,7 +52,7 @@ internal partial class Island : Window
         MouseLeftButtonDown+=(_,e)=>{ if(!expanded){Expand(true);e.Handled=true;} };
         MouseRightButtonUp+=(_,_)=>app.OpenSettings();
         clock.Tick+=(_,_)=>Tick();
-        topology.Tick+=(_,_)=>{topology.Stop();Refresh();};
+        topology.Tick+=(_,_)=>{topology.Stop();Refresh();app.Materials.Refresh();};
         app.Changed+=UpdateCard;
         app.Pulse+=UpdateTime;
     }
@@ -268,6 +269,7 @@ internal partial class Island : Window
         var b=Box.Place(area.Left,area.Top,area.Width,area.Height,scale,width*zoom,frame.H*zoom,radius*zoom,p);
         Width=b.Width/scale; Height=b.Height/scale;
         var outline=Outline.Build(b.Width,b.Height,b.Radius,p.Attached);
+        skin.Radius=radius*zoom;
         Shell.Clip=Rim.Data=Outline.Path(outline,scale);
         ContentLayer.Width=frame.W;ContentLayer.Height=frame.H;
         ContentLayer.LayoutTransform=new ScaleTransform(zoom,zoom);

@@ -18,6 +18,7 @@
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#087456"/></Trigger>
      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="DodgerBlue"/><Setter TargetName="b" Property="BorderThickness" Value="2"/></Trigger>
      <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value=".7"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value=".48"/></Trigger>
     </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="CheckBox"><Setter Property="Margin" Value="0,6"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
@@ -102,8 +103,27 @@
      </StackPanel>
     </Border>
     </StackPanel></TabItem>
-    <TabItem Header="Appearance" x:Name="AppearanceTab" Tag="accent theme size corners scale progress wave art tint music compact layout shallow"><StackPanel Margin="4,0,6,12">
-     <TextBlock Text="Accent" FontWeight="SemiBold"/>
+    <TabItem Header="Appearance" x:Name="AppearanceTab" Tag="material glass acrylic solid blur gpu live window source accent theme size corners scale progress wave art tint music compact layout shallow"><StackPanel Margin="4,0,6,12">
+     <local:MaterialPreview x:Name="SampleMaterial" Height="110" Stretch="Uniform" AutomationProperties.Name="Synthetic material preview" ToolTip="Move over the sample to animate it"/>
+     <TextBlock Text="Surface" Style="{StaticResource Section}"/>
+     <ComboBox x:Name="SurfaceChoice" AutomationProperties.Name="Requested surface" SelectionChanged="Change"/>
+     <DockPanel Margin="0,9,0,0"><TextBlock Text="Blur and frost"/><TextBlock HorizontalAlignment="Right" Text="{Binding ElementName=Frost, Path=Value, StringFormat={}{0:0}%}"/></DockPanel>
+     <Slider x:Name="Frost" AutomationProperties.Name="Blur and frost" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="Change"/>
+     <TextBlock x:Name="ActiveMaterial" Margin="0,6" FontWeight="SemiBold" Foreground="#17634F" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+     <TextBlock Text="Hover to move the sample. On native Acrylic, the slider adjusts tint." TextWrapping="Wrap" FontSize="12" Foreground="#49556B"/>
+     <StackPanel x:Name="GlassOptions">
+      <TextBlock Text="LIVE GLASS  ·  EXPERIMENTAL" Style="{StaticResource Section}"/>
+      <TextBlock Text="Allow capture of one window for this session. Keep it in front and behind the entire island or bar. A recording border may appear. Frames stay in memory." FontSize="12" TextWrapping="Wrap"/>
+      <DockPanel Margin="0,6,0,0">
+       <Button Content="List windows" Click="ListWindows" DockPanel.Dock="Left" Margin="0,0,6,0"/>
+       <ComboBox Margin="0" x:Name="SourceWindow" DisplayMemberPath="Title" AutomationProperties.Name="Window for live Glass" SelectionChanged="SelectedSource"/>
+      </DockPanel>
+      <WrapPanel Margin="0,6,0,10">
+       <Button x:Name="AllowGlass" Content="Allow live capture" IsEnabled="False" Background="#C9F5E9" Click="Allow"/>
+       <Button x:Name="StopGlass" Content="Stop capture" Click="StopCapture" Margin="6,0,0,0"/>
+      </WrapPanel>
+     </StackPanel>
+     <TextBlock Text="Accent" FontWeight="SemiBold" Margin="0,10,0,0"/>
      <ComboBox x:Name="Themes" AutomationProperties.Name="Accent" SelectionChanged="Change"/>
      <TextBlock Text="GEOMETRY" Style="{StaticResource Section}"/>
      <DockPanel Margin="0,9,0,0"><TextBlock Text="Overall scale"/><TextBlock HorizontalAlignment="Right" Text="{Binding ElementName=Overall, Path=Value, StringFormat={}{0:0}%}"/></DockPanel>

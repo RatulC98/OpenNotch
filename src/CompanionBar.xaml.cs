@@ -33,11 +33,14 @@ internal partial class CompanionBar : Window,IDisposable
     Button? previewAnchor;
     long edgeSince,leftAt;
     internal BarState State{get;private set;}=BarState.Hidden;
+    internal Materials Materials=>app.Materials;
+    internal SurfaceSkin Skin {get;}
     internal WindowChooser? Chooser=>chooser;
     internal CompanionBar(App owner)
     {
         app=owner;
         InitializeComponent();
+        Skin=app.Materials.Attach(this,Face,Rim);
         handle=new WindowInteropHelper(this).EnsureHandle();
         Desktop.SetWindowLongW(handle,-20,Desktop.GetWindowLongW(handle,-20)|0x80);
         Closed+=(_,_)=>{

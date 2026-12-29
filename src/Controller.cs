@@ -71,6 +71,7 @@ internal sealed partial class App
             (uint)error.HResult is not (0x887A0005 or 0x887A0006 or 0x887A0007 or 0x88980406))return;
         System.Windows.Media.RenderOptions.ProcessRenderMode=RenderMode.SoftwareOnly;
         Send(Signal.GraphicsError);
+        Materials.Stop("Graphics device lost");
         Surface.InvalidateVisual();args.Handled=true;
     }
     void Session(object sender,SessionSwitchEventArgs args)
@@ -79,11 +80,13 @@ internal sealed partial class App
             if(exiting)return;
             if(args.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.RemoteDisconnect or SessionSwitchReason.ConsoleDisconnect)locked=true;
             if(args.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.RemoteConnect or SessionSwitchReason.ConsoleConnect)locked=false;
+            Materials.Suspend(locked);
             Evaluate();Surface.Refresh();
         });
     }
     void Power(object sender,PowerModeChangedEventArgs args)=>Dispatcher.InvokeAsync(()=>{
         if(exiting)return;
+        Materials.Suspend(args.Mode==PowerModes.Suspend || locked);
         if(args.Mode==PowerModes.Resume){Sound?.Bind();Player?.Refresh(true,true);Surface.Refresh();}
         TickServices(null,EventArgs.Empty);CheckPower();
     });

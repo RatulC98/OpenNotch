@@ -24,6 +24,8 @@ internal partial class Settings : Window
         Hint.Text=app.Surface.Shortcut?"Ctrl + Alt + N  ·  Open controls     /     Esc  ·  Close":"Shortcut unavailable. Open controls from the tray.";
         Length.ItemsSource=lengths.Select(n=>$"{n} min").ToArray();
         Policy.ItemsSource=new[]{"Hide","Slim","Show"};
+        SurfaceChoice.ItemsSource=new[]{"Solid","Acrylic","Glass"};
+        app.Materials.Changed+=MaterialState;
         Themes.ItemsSource=new[]{"Mint","Iris","Amber","Contrast"};
         Scope.ItemsSource=new[]{"Own screen","All apps","As Windows"};
         Speed.ItemsSource=new[]{"Slow","Normal","Fast","Instant"};
@@ -34,7 +36,7 @@ internal partial class Settings : Window
             if(e.Key==Key.Escape)Close();};
         app.Changed+=Sync;
         app.Pulse+=UpdateTime;
-        Closed+=(_,_)=>{app.Changed-=Sync; app.Pulse-=UpdateTime; if(dragging)app.Send(Signal.SeekEnd);};
+        Closed+=(_,_)=>{app.Materials.Changed-=MaterialState;app.Changed-=Sync; app.Pulse-=UpdateTime; if(dragging)app.Send(Signal.SeekEnd);};
         LoadValues();
         if(app.SafeMode){
             Tabs.SelectedItem=SystemTab;
@@ -74,6 +76,7 @@ internal partial class Settings : Window
         Displays.ItemsSource=new[]{"Follow primary"}.Concat(screens.Select((s,i)=>$"{i+1}  ·  {s.Bounds.Width} × {s.Bounds.Height}"));
         var p=app.Options;
         Displays.SelectedIndex=1+Array.FindIndex(screens,s=>s.DeviceName==p.Monitor);
+        SurfaceChoice.SelectedItem=p.Material;Frost.Value=p.Blur;UpdatePreview();
         Themes.SelectedItem=p.Theme;Policy.SelectedItem=p.Fullscreen;
         Range();
         Offset.Value=p.Offset; Inset.Value=p.Inset;
@@ -93,6 +96,33 @@ internal partial class Settings : Window
         RenderSample(b);
         Sync();
         ready=true;
+    }
+    void ListWindows(object sender,RoutedEventArgs e)
+    {
+        SourceWindow.ItemsSource=BarTasks.List();
+        SourceWindow.IsDropDownOpen=true;
+    }
+    void SelectedSource(object sender,RoutedEventArgs e)=>MaterialState();
+    void Allow(object sender,RoutedEventArgs e)
+    {
+        if(SourceWindow.SelectedItem is TaskEntry window)app.Materials.Select(window);
+        SourceWindow.ItemsSource=null;
+        MaterialState();
+    }
+    void StopCapture(object sender,RoutedEventArgs e)=>app.Materials.Stop();
+    void UpdatePreview()
+    {
+        var p=app.Options;
+        GlassOptions.Visibility=p.Material=="Glass"?Visibility.Visible:Visibility.Collapsed;
+        Frost.IsEnabled=p.Material!="Solid";
+        SampleMaterial.Configure(p);
+        MaterialState();
+    }
+    void MaterialState()
+    {
+        ActiveMaterial.Text=app.Materials.Status+(SampleMaterial.Failed?" · Preview unavailable":"");
+        StopGlass.IsEnabled=app.Materials.Authorized;
+        AllowGlass.IsEnabled=SourceWindow.SelectedItem is TaskEntry && !app.SafeMode;
     }
     void Sync()
     {
@@ -182,8 +212,10 @@ internal partial class Settings : Window
             Compact=Compact.IsChecked==true,Fullscreen=Policy.SelectedItem as string??"Hide",
             Attached=Attached.IsChecked==true, Scale=(int)Overall.Value,OpenScale=(int)ExpandedSize.Value,
             Corners=(int)Roundness.Value,Shallow=Shallow.IsChecked==true,Tinted=Tinted.IsChecked==true,
+            Material=SurfaceChoice.SelectedItem as string??"Solid",Blur=(int)Frost.Value,
             Wave=Wave.IsChecked==true,Tabular=Tabular.IsChecked==true
         });
+        UpdatePreview();
         RenderSample(app.Options.Bar??new());
     }
     bool sampleHover;
@@ -245,7 +277,7 @@ internal partial class Settings : Window
         if(TaskbarTab.IsSelected)app.SaveBar(new());
         else if(AccessibilityTab.IsSelected)app.Apply(p with{ReduceMotion=false,Tabular=true});
         else if(IslandTab.IsSelected)app.Apply(p with{Monitor="",Offset=0,Inset=8,Hover=true,Compact=false,Fullscreen="Hide",Hidden=false,Attached=false});
-        else if(AppearanceTab.IsSelected)app.Apply(p with{Theme="Mint",Scale=100,OpenScale=100,Corners=100,Shallow=false,Tinted=false,Wave=false});
+        else if(AppearanceTab.IsSelected)app.Apply(p with{Theme="Mint",Material="Solid",Blur=50,Scale=100,OpenScale=100,Corners=100,Shallow=false,Tinted=false,Wave=false});
         LoadValues();
     }
     void Done(object s,RoutedEventArgs e)=>Close();

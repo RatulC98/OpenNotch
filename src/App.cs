@@ -11,6 +11,7 @@ namespace OpenNotch;
 
 internal sealed partial class App : Application
 {
+    internal Materials Materials=null!;
     internal readonly BarManager Bars=new();
     internal Preferences Options = new();
     internal Island Surface = null!;
@@ -26,7 +27,7 @@ internal sealed partial class App : Application
     [STAThread]
     public static int Main(string[] args)
     {
-        System.Windows.Media.RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
+
         bool probe=false;
 #if SMOKE
         if(args.Contains("--background")) {Smoke.Background();return 0;}
@@ -52,6 +53,8 @@ internal sealed partial class App : Application
             Preferences.Load(new(Offset:occupied?390:0));
         bool recovery=!Probe && Recovery.Begin();
         if(recovery)Options=Options with{Monitor="",ReduceMotion=true,Hidden=false,Fullscreen="Show",Offset=0,Inset=8};
+        Materials=new Materials(this);
+        SafeMode=recovery;
         Surface=new Island(this);
         MainWindow=Surface;
         if(!Probe)
@@ -63,9 +66,11 @@ internal sealed partial class App : Application
             menu.Opening+=(_,_)=>{ toggle.Text=Options.Hidden?"Show island":"Hide island"; strip.Text=Options.Compact?"Automatic clock":"Always show player"; Surface.MenuOpen=true; };
             menu.Closed+=(_,_)=>Surface.MenuOpen=false;
             var bar=menu.Items.Add("Show companion bar",null,(_,_)=>Apply(Options with{BarEnabled=!Options.BarEnabled}));
+            var stopGlass=menu.Items.Add("Stop live Glass",null,(_,_)=>Materials.Stop());
             var focusBar=menu.Items.Add("Focus companion bar",null,(_,_)=>Dispatcher.InvokeAsync(Bars.FocusBar));
             menu.Opening+=(_,_)=>{
                 bar.Text=Options.BarEnabled?"Disable companion bar":"Enable companion bar";
+                stopGlass.Visible=Materials.Authorized;
                 focusBar.Enabled=Options.BarEnabled&&!SafeMode;
                 bar.Enabled=!SafeMode;
             };
@@ -120,13 +125,14 @@ internal sealed partial class App : Application
     {
         Options=next.Valid();
         if(!Probe){saveDelay.Stop();saveDelay.Start();}
-        Surface.Refresh();Evaluate();
+        Surface.Refresh();Evaluate();Materials.Refresh();
         Changed?.Invoke();
     }
     protected override void OnExit(ExitEventArgs e)
     {
         if(saveDelay.IsEnabled)SavePreferences();
         wait?.Unregister(null);signal?.Dispose();
+        Materials?.Suspend(true);
         Bars.Clear();StopServices();Surface?.Stop();
         tray?.Dispose();menu?.Dispose();icon?.Dispose();
         base.OnExit(e);

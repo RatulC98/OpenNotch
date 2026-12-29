@@ -5,13 +5,14 @@ namespace OpenNotch;
 
 public record Preferences(string Monitor = "", int Offset = 0, int Inset = 8,
     bool Hover = true, bool ReduceMotion = false, bool Hidden = false,
-    string Theme = "Mint", bool Compact = false,string Fullscreen="Hide",int Schema=4,
+    string Theme = "Mint", bool Compact = false,string Fullscreen="Hide",int Schema=5,
     bool Attached=false, int Scale=100, int OpenScale=100, int Corners=100,
     bool Tabular=true, bool Shallow=false, bool Tinted=false, bool Wave=false, BarPreview? Bar=null,
-    bool BarEnabled=false, string[]? Pins=null)
+    bool BarEnabled=false, string[]? Pins=null, string Material="Solid",int Blur=50)
 {
     public Preferences Valid() => this with {
-        Fullscreen=Fullscreen is "Show" or "Slim"?Fullscreen:"Hide", Schema=4,
+        Fullscreen=Fullscreen is "Show" or "Slim"?Fullscreen:"Hide", Schema=5,
+        Material=Material is "Acrylic" or "Glass"?Material:"Solid", Blur=Math.Clamp(Blur,0,100),
         Pins=Pins is {Length:>0}?Pins.Where(BarTasks.CanPin).Distinct(StringComparer.OrdinalIgnoreCase).Take(16).ToArray():null,
         Scale=Math.Clamp(Scale,80,150), OpenScale=Math.Clamp(OpenScale,85,135),
         Corners=Math.Clamp(Corners,25,125), Bar=Bar?.Valid(), Monitor = Monitor ?? "", Offset = Math.Clamp(Offset,-8192,8192),
