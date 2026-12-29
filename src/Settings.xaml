@@ -170,10 +170,11 @@
 
       <CheckBox x:Name="EnableBar" Content="Enable desktop taskbar" Click="EnableClick" FontWeight="SemiBold" Foreground="#156650"/>
      </DockPanel>
-     <TextBlock Text="Sample preview below. The companion sits alongside the Windows taskbar." TextWrapping="Wrap" Margin="0,3,0,9" FontSize="12" Foreground="#49556B"/>
+     <TextBlock x:Name="ReplaceHint" Text="Replacement hides the Windows notification area." TextWrapping="Wrap" Margin="0,3,0,9" FontSize="12" Foreground="#49556B"/>
      </StackPanel>
      <local:BarScene x:Name="Scene" Grid.Row="1" AutomationProperties.Name="Sample taskbar"/>
      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"><StackPanel>
+     <CheckBox x:Name="ReplaceBar" Content="Replace Windows taskbar on OpenNotch displays" Click="EnableClick" ToolTip="Hides the Windows taskbar and notification area until disabled or OpenNotch exits."/>
      <TextBlock Text="PLACEMENT AND DISPLAYS" Style="{StaticResource Section}"/>
      <DockPanel>
       <ComboBox DockPanel.Dock="Left" Width="138" x:Name="Edge" AutomationProperties.Name="Taskbar edge" SelectionChanged="BarChange" Margin="0,0,18,0"/>
@@ -224,7 +225,7 @@
      <TextBlock Text="KEYBOARD" Style="{StaticResource Section}"/>
      <TextBlock Text="Ctrl + F searches settings. Tab moves between controls. Use the arrow keys on the navigation list and press Escape to close. Playback includes keyboard controls for the timer, media and volume." TextWrapping="Wrap" Margin="0,3,0,9" FontSize="12" Foreground="#49556B"/>
     </StackPanel></TabItem>
-   <TabItem Header="System" Tag="startup login diagnostics devices reconnect health" x:Name="SystemTab">
+   <TabItem Header="System" Tag="startup login diagnostics devices reconnect health quit exit" x:Name="SystemTab">
     <StackPanel Margin="4,14">
      <CheckBox x:Name="AtLogin" Content="Start OpenNotch when I sign in" Click="StartupClick"/>
      <TextBlock x:Name="StartupNote" FontSize="12" Foreground="#465365" TextWrapping="Wrap"/>
@@ -237,6 +238,7 @@
      <StackPanel Orientation="Horizontal">
       <Button Content="Refresh" Click="UpdateStatus"/>
       <Button Content="Reconnect devices" Margin="8,0" Click="Retry"/>
+      <Button Content="Quit OpenNotch" Click="QuitApp"/>
      </StackPanel>
      <TextBlock Text="Diagnostics stay on this PC. Reconnect retries access to Windows media sessions and the default audio output." TextWrapping="Wrap" Margin="0,12,0,0" Foreground="#465365" FontSize="12"/>
     </StackPanel>

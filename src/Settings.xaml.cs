@@ -54,6 +54,7 @@ internal partial class Settings : Window
         StartupNote.Text=state.Hint;
         AtLogin.IsEnabled=state.Editable&&!app.Probe;
     }
+    void QuitApp(object sender,RoutedEventArgs e)=>app.Shutdown();
     void StartupClick(object s,RoutedEventArgs e)=>ReadStartup(AtLogin.IsChecked);
     void OnSystem(object sender,RoutedEventArgs e)
     {
@@ -90,6 +91,7 @@ internal partial class Settings : Window
         Overall.Value=p.Scale;ExpandedSize.Value=p.OpenScale;Roundness.Value=p.Corners;
         Shallow.IsChecked=p.Shallow;Tinted.IsChecked=p.Tinted;Wave.IsChecked=p.Wave;Tabular.IsChecked=p.Tabular;
         var b=p.Bar??new BarPreview();
+        ReplaceBar.IsChecked=p.ReplaceTaskbar;ReplaceBar.IsEnabled=p.BarEnabled&&!app.SafeMode;
         EnableBar.IsChecked=p.BarEnabled;EnableBar.IsEnabled=!app.SafeMode;
         Scope.SelectedItem=b.Scope;Speed.SelectedItem=b.Speed;
         HideMax.IsChecked=b.HideMax;HideFull.IsChecked=b.HideFull;
@@ -154,6 +156,10 @@ internal partial class Settings : Window
         Length.SelectedIndex=Array.IndexOf(lengths,app.Timer.Minutes);
         StartTimer.Content=app.State.Done?"Dismiss":app.Timer.Until!=null?"Pause":app.Timer.Paused>0?"Resume":"Start";
         UpdateTime();
+        ReplaceBar.IsChecked=app.Options.ReplaceTaskbar;ReplaceBar.IsEnabled=app.Options.BarEnabled&&!app.SafeMode;
+        ReplaceHint.Text=app.Bars.ReplacementFailed?"Could not replace the Windows taskbar. Retrying…":
+            app.Options.ReplaceTaskbar && app.Options.BarEnabled?"Windows tray hidden. Press Ctrl+Alt+N or reopen OpenNotch for settings.":
+            "OpenNotch sits alongside Windows unless replacement is enabled.";
         EnableBar.IsChecked=app.Options.BarEnabled;EnableBar.IsEnabled=!app.SafeMode;
         Hidden.IsChecked=app.Options.Hidden;Compact.IsChecked=app.Options.Compact;
         OffsetLabel.Text=$"{Offset.Value:+0;-0;0} DIP";InsetLabel.Text=$"{Inset.Value:0} DIP";
@@ -242,7 +248,7 @@ internal partial class Settings : Window
     }
     void EnableClick(object sender,RoutedEventArgs e)
     {
-        if(ready)app.Apply(app.Options with{BarEnabled=EnableBar.IsChecked==true});
+        if(ready)app.Apply(app.Options with{BarEnabled=EnableBar.IsChecked==true,ReplaceTaskbar=ReplaceBar.IsChecked==true});
     }
     void BarChange(object s,RoutedEventArgs e)
     {

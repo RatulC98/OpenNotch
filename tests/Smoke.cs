@@ -15,6 +15,25 @@ namespace OpenNotch;
 
 internal static class Smoke
 {
+    // Explicit desktop integration test only. Regular probes never hide Explorer.
+    internal static int Replacement()
+    {
+        var screen=Screen.PrimaryScreen!;
+        var h=NativeTaskbar.Windows().FirstOrDefault(w=>Screen.FromHandle(w).Primary && Desktop.IsWindowVisible(w));
+        if(h==0)return 2;
+        bool Wait(bool visible)=>System.Threading.SpinWait.SpinUntil(()=>Desktop.IsWindowVisible(h)==visible,4000);
+        var native=new NativeTaskbar();
+        native.Update([screen]);
+        if(!Wait(false)){native.Stop();return 3;}
+        bool atEdge=native.Area(screen).Bottom==screen.Bounds.Bottom;
+        native.Stop();
+        if(!Wait(true))return 4;
+        if(!atEdge)return 5;
+        native.Update([screen]);
+        if(!Wait(false)){native.Stop();return 6;}
+        // Deliberately exit without Stop. The outer harness checks recovery.
+        return 0;
+    }
     public static void Background()
     {
         var app=new Application();

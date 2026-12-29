@@ -9,7 +9,7 @@ public record Preferences(string Monitor = "", int Offset = 0, int Inset = 8,
     bool Attached=false, int Scale=100, int OpenScale=100, int Corners=100,
     bool Tabular=true, bool Shallow=false, bool Tinted=false, bool Wave=false, BarPreview? Bar=null,
     bool BarEnabled=false, string[]? Pins=null, string Material="Solid",int Blur=50,
-    string MotionSpeed="Normal",string Pacing="Balanced",int Dwell=180,bool LiquidOpening=true)
+    string MotionSpeed="Normal",string Pacing="Balanced",int Dwell=180,bool LiquidOpening=true, bool ReplaceTaskbar=false)
 {
     public Preferences Valid() => this with {
         Fullscreen=Fullscreen is "Show" or "Slim"?Fullscreen:"Hide", Schema=6,

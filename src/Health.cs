@@ -83,7 +83,7 @@ internal sealed partial class App
         string media=SafeMode?"recovery mode":State.Hidden?"suspended":Player?.Access??"starting";
         string audio=Sound?.Ready==true?"connected":"unavailable";
         string storage=storageError?"write failed":Store.Recovered?"loaded backup":"normal";
-        return $"OpenNotch 0.8.0  ·  {(Login.Packaged?"MSIX":"Portable")}  ·  x64\n"+
+        return $"OpenNotch 0.8.1  ·  {(Login.Packaged?"MSIX":"Portable")}  ·  x64\n"+
             $"Media: {media}   /   Audio: {audio}\n"+
             $"Preferences: {storage}   /   Shortcut: {(Surface.Shortcut?"ready":"unavailable")}\n"+
             $"Working set: {p.WorkingSet64/1048576d:0.0} MiB   /   Private: {p.PrivateMemorySize64/1048576d:0.0} MiB\n"+

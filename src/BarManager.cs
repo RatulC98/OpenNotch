@@ -65,6 +65,8 @@ internal sealed class BarManager
 {
     readonly Dictionary<string,CompanionBar> bars=new();
     readonly Dictionary<string,ImageSource?> icons=new(StringComparer.OrdinalIgnoreCase);
+    readonly NativeTaskbar native=new();
+    internal bool ReplacementFailed=>native.Failed;
     TaskEntry[] tasks=[];
     long next;
     internal ImageSource? Icon(string key)
@@ -79,6 +81,7 @@ internal sealed class BarManager
     }
     internal void Clear()
     {
+        native.Stop();
         foreach(var bar in bars.Values)bar.Dispose();
         bars.Clear();icons.Clear();tasks=[];next=0;
     }
@@ -92,6 +95,8 @@ internal sealed class BarManager
         var screens=Screen.AllScreens;
         string selected=screens.FirstOrDefault(s=>s.DeviceName==app.Options.Monitor)?.DeviceName??Screen.PrimaryScreen!.DeviceName;
         var enabled=screens.Where(s=>p.AllScreens||s.DeviceName==selected).ToArray();
+        bool replace=app.Options.ReplaceTaskbar && !app.Probe;
+        if(!replace)native.Stop();
         foreach(string name in bars.Keys.Where(k=>!enabled.Any(s=>s.DeviceName==k)).ToArray()){
             bars[name].Dispose();bars.Remove(name);
         }
@@ -108,12 +113,13 @@ internal sealed class BarManager
         foreach(var screen in enabled){
             string id=screen.DeviceName;
             if(!bars.TryGetValue(id,out var bar))bars[id]=bar=new CompanionBar(app);
-            var layout=BarLayout.Create(screen.WorkingArea,p.Edge,Desktop.Scale(screen),p.Floating,island);
+            var layout=BarLayout.Create(replace?native.Area(screen):screen.WorkingArea,p.Edge,Desktop.Scale(screen),p.Floating,island);
             var fg=Desktop.GetForegroundWindow();
             bool full=app.IsFullscreen(id);
             bool max=!full && BarTasks.IsZoomed(fg) && Screen.FromHandle(fg).DeviceName==id;
             bool suppressed=full?p.HideFull:max&&p.HideMax;
             bar.Update(layout,p,screen.Primary,BarTasks.Group(tasks,app.Options.Pins??[],id,BarTasks.All(p.Scope,screen.Primary)),suppressed);
         }
+        if(replace)native.Update(enabled);
     }
 }

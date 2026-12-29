@@ -28,8 +28,10 @@ internal sealed partial class App : Application
     public static int Main(string[] args)
     {
 
+        if(args is ["--taskbar-guard"])return NativeTaskbar.Guard();
         bool probe=false;
 #if SMOKE
+        if(args.Contains("--test-replacement"))return Smoke.Replacement();
         if(args.Contains("--background")) {Smoke.Background();return 0;}
         probe=args.Contains("--probe");
 #endif
