@@ -1,0 +1,150 @@
+PASS  Clean launch has no interrupted startup
+PASS  Simulated interrupted startup triggers recovery
+PASS  Successful startup clears recovery state
+PASS  Invalid primary restores last valid preferences
+PASS  Oversized and invalid settings use safe defaults
+PASS  Legacy preferences upgrade
+PASS  No temporary preferences left after save
+PASS  0.4 fixture retains placement, hover, motion and accent
+PASS  Phase 5 preferences round-trip
+PASS  Attachment and shoulder cutout at 100%
+PASS  Attachment and shoulder cutout at 150%
+PASS  Unconfirmed replacement never resumes
+PASS  Confirmed replacement persists
+PASS  Phase 5 preview upgrades without enabling the companion
+PASS  Persist companion opt-in and shared pin
+PASS  Unknown materials and excess blur fail safely
+PASS  Material safety rules
+PASS  Deterministic countdown
+PASS  Pause, resume and missed deadline
+PASS  Negative origin fullscreen excludes other displays and work area
+PASS  Restored timer recognizes a missed deadline
+PASS  Ten volume events coalesce with exact expiry
+PASS  Power takes priority over volume
+PASS  Timer completion queues during seek
+PASS  Lock clears pending feedback
+PASS  Fullscreen suppression is scoped to selected screen
+PASS  Pin priority and source removal
+PASS  Playing source beats paused source
+PASS  Timeline interpolation follows playback rate
+PASS  Single renderer fallback per process
+PASS  Lens shader compiled. WPF tier 2
+PASS  Separate process test window present
+PASS  Negative origin and 150% DPI
+PASS  Clamped at display edge
+PASS  Animation reaches exact target
+PASS  Bounded D3D11 crop from generated test window
+PASS  Capture produced at least one frame
+PASS  Clock bounds (1202,110) 156x34
+PASS  Clock center reaches island
+PASS  Clock corner and outer margin reach background app
+PASS  Clock preserves foreground
+PASS  Strip bounds (1158,110) 244x40
+PASS  Strip center reaches island
+PASS  Strip corner and outer margin reach background app
+PASS  Strip preserves foreground
+PASS  Mid-transition reversal stops frame subscription
+PASS  Panel bounds (1088,110) 384x220
+PASS  Panel center reaches island
+PASS  Panel corner and outer margin reach background app
+PASS  Panel preserves foreground
+PASS  Island exposes interactive controls
+PASS  Island names and keyboard path audited (10 controls)
+PASS  Focus timer starts
+PASS  Focus timer pauses
+PASS  Hidden mode removes window
+PASS  Restored bounds (1202,110) 156x34
+PASS  Restored center reaches island
+PASS  Restored corner and outer margin reach background app
+PASS  Restored preserves foreground
+PASS  Playback exposes interactive controls
+PASS  Playback names and keyboard path audited (17 controls)
+PASS  Hover switch applies immediately
+PASS  Settings panel opens
+PASS  Appearance exposes interactive controls
+PASS  Appearance names and keyboard path audited (21 controls)
+PASS  Solid sample renders without capture
+PASS  Acrylic sample renders without capture
+PASS  Glass sample renders without capture
+PASS  Search finds taskbar by dock setting
+PASS  Bottom preview changes only sample preferences
+PASS  Left preview changes only sample preferences
+PASS  Right preview changes only sample preferences
+PASS  Reduced motion snaps Bottom
+PASS  Bottom minimize reverses from painted geometry
+PASS  Bottom grouped target moves and settles without focus changes
+PASS  Bottom missing target restores immediately
+PASS  Reduced motion snaps Left
+PASS  Left minimize reverses from painted geometry
+PASS  Left grouped target moves and settles without focus changes
+PASS  Left missing target restores immediately
+PASS  Reduced motion snaps Right
+PASS  Right minimize reverses from painted geometry
+PASS  Right grouped target moves and settles without focus changes
+PASS  Right missing target restores immediately
+PASS  Preview has visible bounds above the options
+PASS  Minimal mode keeps secondary choices and disables dependent inputs
+PASS  Taskbar reset restores only preview defaults
+PASS  Taskbar exposes interactive controls
+PASS  Taskbar names and keyboard path audited (32 controls)
+PASS  Accessibility exposes interactive controls
+PASS  Accessibility names and keyboard path audited (12 controls)
+PASS  Island exposes interactive controls
+PASS  Island names and keyboard path audited (18 controls)
+PASS  System exposes interactive controls
+PASS  System names and keyboard path audited (11 controls)
+PASS  Diagnostics display local metrics
+PASS  Opening settings preserves volume and mute
+PASS  Native shoulder passes input outside the attached surface
+PASS  Playing wave with fallback artwork
+PASS  Panel rail opens the focus timer
+PASS  Paused timeline flattens at 100%
+PASS  Volume HUD at 100%
+PASS  Paused timeline flattens at 150%
+PASS  Volume HUD at 150%
+PASS  Enumerate only the known fixture by HWND and PID, with its full executable identity
+PASS  Shared pin, local tasks and grouped all-display mode
+PASS  Pin survives last window closing
+PASS  Only absolute local executable paths can be pinned
+PASS  Avoid attached island at negative monitor origin and 150% DPI
+PASS  Bottom real companion bounds
+PASS  Bottom native input without work-area reservation
+PASS  Left real companion bounds
+PASS  Left native input without work-area reservation
+PASS  Right real companion bounds
+PASS  Right native input without work-area reservation
+PASS  Companion exposes interactive controls
+PASS  Companion names and keyboard path audited (9 controls)
+PASS  DWM thumbnail registered for the test fixture
+PASS  Chooser releases its DWM handle
+PASS  Hidden bar owns no input surface and uses a bounded reveal zone
+PASS  Reduced motion reveals instantly
+PASS  Hide removes the whole companion window
+PASS  Reveal transition reaches a visible window
+PASS  Slide-out releases the native surface
+PASS  Overflow appears before clipping
+PASS  Minimal mode shows Start plus app group
+PASS  Secondary bar omits primary tray controls
+PASS  Suppression removes native companion
+PASS  Launch fixture identity matches this test executable
+PASS  Launch a pinned test desktop app
+PASS  Group two live fixture windows under one pin
+PASS  Two live DWM previews in the group chooser
+PASS  Switch to the launched test app
+PASS  Request normal close on the test app
+PASS  Reject stale task after process exit
+PASS  App removal preserves other companion controls
+PASS  Manager enables one companion
+PASS  Session lock tears down all bars
+PASS  Disable leaves island and native work area intact
+PASS  Glass request resolves to a live surface or a system restriction
+PASS  Window-backed live Glass active
+PASS  Windows capture received the synthetic island during live rendering
+PASS  Glass shared by island and test companion
+PASS  Fixture switched foreground windows
+PASS  Changing foreground pauses sampling without losing consent
+PASS  Returning to the selected window resumes sampling
+PASS  Session lock revokes Glass consent
+PASS  Stopping Glass releases consent and capture
+PASS  Windows media session manager connects
+PASS  Automatic media selection restored

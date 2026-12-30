@@ -117,8 +117,9 @@ internal sealed class BarManager
             var fg=Desktop.GetForegroundWindow();
             bool full=app.IsFullscreen(id);
             bool max=!full && BarTasks.IsZoomed(fg) && Screen.FromHandle(fg).DeviceName==id;
-            bool suppressed=full?p.HideFull:max&&p.HideMax;
-            bar.Update(layout,p,screen.Primary,BarTasks.Group(tasks,app.Options.Pins??[],id,BarTasks.All(p.Scope,screen.Primary)),suppressed);
+            bool suppressed=full && p.HideFull;
+            var effective=max&&p.HideMax?p with{AutoHide=true}:p;
+            bar.Update(layout,effective,screen.Primary,BarTasks.Group(tasks,app.Options.Pins??[],id,BarTasks.All(p.Scope,screen.Primary)),suppressed);
         }
         if(replace){
             if(app.Surface.Shortcut && !app.OtherReplacement())native.Update(enabled,!app.Options.TrialAccepted);

@@ -7,7 +7,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Forms=System.Windows.Forms;
 
@@ -18,7 +17,11 @@ internal partial class CompanionBar : Window,IDisposable
     readonly App app;
     readonly DispatcherTimer watch=new(){Interval=TimeSpan.FromMilliseconds(80)};
     readonly DispatcherTimer hover=new(){Interval=TimeSpan.FromMilliseconds(320)};
-    readonly DispatcherTimer fade=new();
+    readonly MotionClock slide;
+    readonly TranslateTransform shift=new();
+    double reveal,fromReveal,toReveal;
+    int slideDuration;
+    long slideStart;
     readonly Dictionary<string,int> cycles=new(StringComparer.OrdinalIgnoreCase);
     readonly List<Action> updates=new();
     readonly nint handle;
@@ -40,6 +43,7 @@ internal partial class CompanionBar : Window,IDisposable
     internal CompanionBar(App owner)
     {
         app=owner;
+        slide=new MotionClock(app);
         InitializeComponent();
         Skin=app.Materials.Attach(this,Face,Rim);
         handle=new WindowInteropHelper(this).EnsureHandle();
@@ -47,7 +51,7 @@ internal partial class CompanionBar : Window,IDisposable
         Closed+=(_,_)=>{
             if(disposed)return;
             disposed=true;
-            watch.Stop();hover.Stop();fade.Stop();
+            watch.Stop();hover.Stop();slide.Stop();
             if(!Dispatcher.HasShutdownStarted)Dispatcher.InvokeAsync(()=>{
                 if(!Dispatcher.HasShutdownStarted && app.Options.BarEnabled)Disable();
             });
@@ -58,7 +62,14 @@ internal partial class CompanionBar : Window,IDisposable
             hover.Stop();
             if(pending is {IsMouseOver:true,Tag:TaskGroup g} button && menu==null)Choose(g,button,false);
         };
-        fade.Tick+=(_,_)=>Finish(State==BarState.Revealing);
+        Face.RenderTransform=shift;
+        slide.Tick+=(_,_)=>{
+            double t=System.Diagnostics.Stopwatch.GetElapsedTime(slideStart).TotalMilliseconds/slideDuration;
+            if(t>=1 || !Motion.Enabled(app.Options)){Finish(toReveal==1);return;}
+            reveal=fromReveal+(toReveal-fromReveal)*Motion.Ease(t);
+            Place();
+        };
+        Closed+=(_,_)=>slide.Stop();
         PreviewMouseDown+=(_,_)=>keyboard=false;
         Deactivated+=(_,_)=>keyboard=false;
         PreviewKeyDown+=(_,e)=>{
@@ -127,18 +138,20 @@ internal partial class CompanionBar : Window,IDisposable
     }
     internal void Transition(bool show)
     {
-        int duration=app.Options.ReduceMotion||!SystemParameters.ClientAreaAnimation?0:
-            config.Speed switch{"Slow"=>270,"Fast"=>95,"Instant"=>0,_=>165};
-        if(duration==0){Finish(show);return;}
-        fade.Stop();
+        slide.Stop();
+        fromReveal=reveal;toReveal=show?1:0;
+        var speed=config.Speed switch{"Slow"=>270,"Fast"=>95,"Instant"=>0,_=>165};
+        slideDuration=Motion.Duration(app.Options,speed*Math.Sqrt(Math.Abs(toReveal-reveal)));
+        if(slideDuration==0){Finish(show);return;}
         State=show?BarState.Revealing:BarState.Hiding;
-        if(show&&!IsVisible){Opacity=0;Show();Place();}
-        BeginAnimation(OpacityProperty,new DoubleAnimation(Opacity,show?1:0,TimeSpan.FromMilliseconds(duration)));
-        fade.Interval=TimeSpan.FromMilliseconds(duration);fade.Start();
+        if(show&&!IsVisible){Opacity=0;Show();}
+        Place();
+        slideStart=System.Diagnostics.Stopwatch.GetTimestamp();
+        slide.Start();
     }
     void Finish(bool show)
     {
-        fade.Stop();BeginAnimation(OpacityProperty,null);Opacity=1;
+        slide.Stop();reveal=show?1:0;Opacity=1;
         leftAt=edgeSince=0;
         State=show?BarState.Visible:BarState.Hidden;
         if(show){if(!IsVisible)Show();Place();}else Hide();
@@ -149,6 +162,13 @@ internal partial class CompanionBar : Window,IDisposable
         Width=bounds.Width/layout.Dpi;Height=bounds.Height/layout.Dpi;
         var points=layout.OutlinePoints(bounds);
         Rim.Data=Face.Clip=Outline.Path(points,layout.Dpi);
+        // The HWND stays inside the display. Translate the hit region with
+        // the face so the vacated edge passes clicks through during travel.
+        int dx=layout.Side?(int)Math.Round((layout.Edge=="Left"?-1:1)*bounds.Width*(1-reveal)):0;
+        int dy=layout.Side?0:(int)Math.Round(bounds.Height*(1-reveal));
+        shift.X=dx/layout.Dpi;shift.Y=dy/layout.Dpi;
+        Opacity=Math.Min(1,reveal*3);
+        if(dx!=0||dy!=0)for(int i=0;i<points.Length;i++)points[i].Offset(dx,dy);
         Desktop.Place(handle,bounds,points);
     }
     internal void Dismiss(bool immediate=false)
@@ -227,7 +247,7 @@ internal partial class CompanionBar : Window,IDisposable
     {
         var grid=new Grid{Width=36,Height=39};
         var icon=app.Bars.Icon(group.Key);
-        if(icon!=null)grid.Children.Add(new Image{Source=icon,Height=25,Width=25});
+        if(icon!=null)grid.Children.Add(new Image{Source=icon,Height=29,Width=29});
         else grid.Children.Add(new TextBlock{Text="\uE737",FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=22,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center});
         if(group.Windows.Length>0){
@@ -326,6 +346,8 @@ internal partial class CompanionBar : Window,IDisposable
             }else if(item.Group==null || !config.Thumbnails || item.Group.Windows.Length==0)button.ToolTip=item.Label;
             if(item.Label=="Sound settings" && item.Group==null)
                 button.PreviewMouseWheel+=(_,e)=>{if(app.Sound is {Ready:true} audio)audio.Set(audio.Level+Math.Sign(e.Delta)*2);e.Handled=true;};
+            if(item.Label=="Playback" && item.Group==null)
+                button.PreviewMouseWheel+=(_,e)=>{if(app.Sound is {Ready:true} audio)audio.Set(audio.Level+Math.Sign(e.Delta)*2);e.Handled=true;};
             button.Click+=(_,_)=>Run(()=>item.Click(button));
             if(item.Label=="Start" && item.Group==null){
                 button.PreviewMouseRightButtonUp+=(_,e)=>{e.Handled=true;QuickActions(button);};
@@ -365,6 +387,6 @@ internal partial class CompanionBar : Window,IDisposable
     {
         if(disposed)return;
         disposed=true;
-        watch.Stop();hover.Stop();fade.Stop();Dismiss(true);Close();
+        watch.Stop();hover.Stop();slide.Stop();Dismiss(true);Close();
     }
 }

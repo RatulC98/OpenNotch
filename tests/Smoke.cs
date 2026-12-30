@@ -90,7 +90,7 @@ internal static class Smoke
                 return 0;
             });
         };
-        var timeout=new DispatcherTimer{Interval=TimeSpan.FromSeconds(55)};
+        var timeout=new DispatcherTimer{Interval=TimeSpan.FromSeconds(150)};
         timeout.Tick+=(_,_)=>app.Shutdown();
         timeout.Start();
         app.Run(bg);
@@ -117,7 +117,7 @@ internal static class Smoke
             foreach(var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>()){
                 if(child is FrameworkElement item && item.IsVisible &&
                    item is System.Windows.Controls.Primitives.ButtonBase or System.Windows.Controls.Slider or
-                   System.Windows.Controls.ComboBox or System.Windows.Controls.TabItem)
+                   System.Windows.Controls.ComboBox or System.Windows.Controls.ListBox or System.Windows.Controls.TabItem)
                     elements.Add(item);
                 Walk(child);
             }
@@ -398,7 +398,7 @@ internal static class Smoke
             bar.Transition(true);await Task.Delay(190);
             Assert(bar.IsVisible,"Reveal transition reaches a visible window");
             bar.Transition(false);await Task.Delay(190);
-            Assert(!bar.IsVisible,"Fade-out releases the native surface");
+            Assert(!bar.IsVisible,"Slide-out releases the native surface");
             app.Options=app.Options with{ReduceMotion=true};
             var narrow=normal with{Area=new(area.Left,area.Top,240,260),Dpi=1};
             bar.Update(narrow,p,true,local,false);
@@ -429,8 +429,10 @@ internal static class Smoke
                 var preview=host.Chooser!;
                 Assert(preview.Registered==2,"Two live DWM previews in the group chooser");
                 host.Dismiss();
+                InteractiveStart();
                 host.FocusBar();await Task.Delay(120);
                 bool focused=host.IsActive;
+                File.AppendAllText("checks.txt",$"Native bar foreground = {Desktop.GetForegroundWindow()==new WindowInteropHelper(host).Handle}, fixture alive = {BarTasks.Alive(fixture!)}\n");
                 bool accepted=BarTasks.Act(fixture!);
                 for(int retry=0;retry<20 && Desktop.GetForegroundWindow()!=fixture!.Handle;retry++)await Task.Delay(40);
                 File.AppendAllText("checks.txt",$"Test host active = {focused}, foreground request accepted = {accepted}\n");
@@ -471,6 +473,50 @@ internal static class Smoke
         }
         throw new Exception("Missing test recording frame");
     }
+    static void InteractiveStart()
+    {
+        if(!Environment.GetCommandLineArgs().Contains("--interactive"))return;
+        var go=new System.Windows.Controls.Button{Content="Run foreground checks",IsDefault=true};
+        var prompt=new Window{Title="OpenNotch test controls",Content=go,Topmost=true,Width=310,Height=112,
+            WindowStartupLocation=WindowStartupLocation.CenterScreen};
+        go.Click+=(_,_)=>prompt.DialogResult=true;
+        var timeout=new DispatcherTimer{Interval=TimeSpan.FromSeconds(70)};
+        timeout.Tick+=(_,_)=>prompt.Close();timeout.Start();
+        try{if(prompt.ShowDialog()!=true)throw new OperationCanceledException();}
+        finally{timeout.Stop();}
+    }
+    // Explicit opt-in only. No desktop pixels are serialized.
+    static async Task CheckDisplayGlass(App app,Process background)
+    {
+        var island=app.Surface;
+        app.Apply(app.Options with{Material="Glass",Inset=110});
+        island.Expand(true,true);
+        await Task.Delay(300);
+        Assert(!app.Materials.Authorized && !app.Materials.Streaming,"Glass selection alone never starts desktop capture");
+        var screen=Screen.PrimaryScreen!;
+        using var bar=new CompanionBar(app);
+        bar.Update(BarLayout.Create(screen.WorkingArea,"Bottom",Desktop.Scale(screen),false,default),new(),true,[],false);
+        try{
+            InteractiveStart();
+            app.Materials.SelectDisplay();
+            for(int i=0;i<50 && bar.Skin.Active!="Glass";i++)await Task.Delay(65);
+            File.AppendAllText("checks.txt",app.Materials.Status+Environment.NewLine);
+            Assert(app.Materials.Streaming && bar.Skin.Active=="Glass" && app.Materials.Status.Contains("Active Glass  ·"),
+                "Desktop refraction reaches island and dock");
+            background.Refresh();
+            Desktop.SetForegroundWindow(background.MainWindowHandle);
+            await Task.Delay(220);
+            var before=Desktop.GetForegroundWindow();
+            bar.FocusBar();
+            island.Expand(false,true);
+            await Task.Delay(420);
+            File.AppendAllText("checks.txt",$"Focus changed = {Desktop.GetForegroundWindow()!=before}, bar = {bar.Skin.Active}, {app.Materials.Status}\n");
+            Assert(Desktop.GetForegroundWindow()!=before && app.Materials.Streaming && bar.Skin.Active=="Glass",
+                "Desktop Glass survives a focus change and resize");
+            app.Materials.Suspend(true);
+            Assert(!app.Materials.Streaming && !app.Materials.Authorized,"Display capture released on lock");
+        }finally{app.Materials.Stop();}
+    }
     internal static async void Run(App app,Process bg,nint foreground)
     {
         int code=0;
@@ -479,6 +525,9 @@ internal static class Smoke
             File.WriteAllText("checks.txt","");
             Replay();
             if(Environment.GetCommandLineArgs().Contains("--phase8")){await PhaseEight(app);return;}
+            if(Environment.GetCommandLineArgs().Contains("--desktop-glass-test")){
+                await CheckDisplayGlass(app,bg);return;
+            }
             var shader=new LensEffect();shader.Configure(320,110,30,50,true);
             Assert(true,"Lens shader compiled. WPF tier "+(RenderCapability.Tier>>16));
             var island=app.Surface;
@@ -551,6 +600,12 @@ internal static class Smoke
             settings.Show(); await Task.Delay(180);
             Capture(settings,"settings");
             Audit(settings,"Playback");
+            var hoverBefore=app.Options.Hover;
+            settings.Hover.IsChecked=!hoverBefore;
+            settings.Hover.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert(app.Options.Hover!=hoverBefore,"Hover switch applies immediately");
+            settings.Hover.IsChecked=hoverBefore;
+            settings.Hover.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             Assert(settings.IsVisible,"Settings panel opens");
             settings.Tabs.SelectedIndex=1;await Task.Delay(80);Capture(settings,"appearance");
             Audit(settings,"Appearance");

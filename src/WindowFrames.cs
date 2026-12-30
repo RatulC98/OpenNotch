@@ -41,14 +41,14 @@ internal sealed class WindowFrames : IDisposable
 
     static void Check(int hr)=>Marshal.ThrowExceptionForHR(hr);
     static void Release(ref nint obj){if(obj!=0){Marshal.Release(obj);obj=0;}}
-    static GraphicsCaptureItem CreateItem(nint hwnd)
+    static GraphicsCaptureItem CreateItem(nint hwnd,bool display)
     {
         const string name="Windows.Graphics.Capture.GraphicsCaptureItem";
         Check(WindowsCreateString(name,name.Length,out var str));
         nint factory=0,item=0;
         try{
             Check(RoGetActivationFactory(str,new Guid("3628e81b-3cac-4c60-b7f4-23ce0e0c3356"),out factory));
-            Check(NativeCall.Method<ForWindow>(factory,3)(factory,hwnd,new Guid("79c3f95b-31f7-4ec2-a464-632ef5d30760"),out item));
+            Check(NativeCall.Method<ForWindow>(factory,display?4:3)(factory,hwnd,new Guid("79c3f95b-31f7-4ec2-a464-632ef5d30760"),out item));
             return GraphicsCaptureItem.FromAbi(item);
         }finally{Release(ref item);Release(ref factory);WindowsDeleteString(str);}
     }
@@ -60,11 +60,11 @@ internal sealed class WindowFrames : IDisposable
     GraphicsCaptureItem? item;
     int width,height;
     internal volatile bool Closed;
-    internal WindowFrames(nint hwnd)
+    internal WindowFrames(nint hwnd,bool display=false)
     {
         nint dxgi=0,abi=0;
         try{
-            item=CreateItem(hwnd);
+            item=CreateItem(hwnd,display);
             var size=item.Size;
             width=size.Width;height=size.Height;
             if(width<1||height<1||(long)width*height>10000000)throw new InvalidOperationException("Window size");

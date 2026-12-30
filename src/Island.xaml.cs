@@ -55,6 +55,11 @@ internal partial class Island : Window
         MouseEnter+=(_,_)=>{grace.Stop(); if(!expanded && app.Options.Hover) dwell.Start();};
         MouseLeave+=(_,_)=>{dwell.Stop(); if(expanded && !app.Probe) grace.Start();};
         MouseLeftButtonDown+=(_,e)=>{ if(!expanded){Expand(true);e.Handled=true;} };
+        PreviewMouseWheel+=(_,e)=>{
+            if(!timerPage && (expanded || Strip) && app.Sound is {Ready:true} output){
+                output.Set(output.Level+Math.Sign(e.Delta)*2);e.Handled=true;
+            }
+        };
         MouseRightButtonUp+=(_,_)=>app.OpenSettings();
         clock.Tick+=(_,_)=>Tick();
         topology.Tick+=(_,_)=>{topology.Stop();Refresh();app.Materials.Refresh();};

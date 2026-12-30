@@ -1,6 +1,6 @@
 <Window x:Class="OpenNotch.Settings" x:ClassModifier="internal"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="OpenNotch settings" Width="790" Height="740" xmlns:local="clr-namespace:OpenNotch" MaxHeight="{x:Static SystemParameters.PrimaryScreenHeight}" MinWidth="650" MinHeight="500"
+ Title="OpenNotch settings" Width="854" Height="790" xmlns:local="clr-namespace:OpenNotch" MaxHeight="{x:Static SystemParameters.PrimaryScreenHeight}" MinWidth="728" MinHeight="500"
  FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" WindowStartupLocation="CenterScreen" Background="#F4F6F8">
  <Window.Resources>
   <Style x:Key="Section" TargetType="TextBlock">
@@ -21,13 +21,64 @@
      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value=".48"/></Trigger>
     </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>
-  <Style TargetType="CheckBox"><Setter Property="Margin" Value="0,6"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+  <Style TargetType="CheckBox">
+   <Setter Property="Margin" Value="0,7"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+    <DockPanel x:Name="ToggleRow" Background="Transparent">
+     <Border x:Name="Track" DockPanel.Dock="Right" CornerRadius="11" Width="38" Height="22" Background="#CFD6DF" Margin="12,0,0,0">
+      <Ellipse x:Name="Knob" Width="16" Height="16" HorizontalAlignment="Left" Margin="3" Fill="White"/>
+     </Border>
+     <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
+    </DockPanel>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsChecked" Value="True"><Setter TargetName="Track" Property="Background" Value="#137B64"/><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="DodgerBlue"/><Setter TargetName="Track" Property="BorderThickness" Value="1"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="ToggleRow" Property="Opacity" Value=".5"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="Slider">
+   <Setter Property="Height" Value="26"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="IsMoveToPointEnabled" Value="True"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
+    <Grid Background="Transparent">
+     <Track x:Name="PART_Track" Orientation="Horizontal">
+      <Track.DecreaseRepeatButton><RepeatButton Background="#179776" Focusable="False" Command="Slider.DecreaseLarge">
+       <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="{TemplateBinding Background}" CornerRadius="3" Height="5"/></ControlTemplate></RepeatButton.Template>
+      </RepeatButton></Track.DecreaseRepeatButton>
+      <Track.Thumb><Thumb Width="16" Height="16" Focusable="False"><Thumb.Template><ControlTemplate TargetType="Thumb">
+       <Ellipse Stroke="#176952" StrokeThickness="3" Fill="White"/>
+      </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+      <Track.IncreaseRepeatButton><RepeatButton Background="#C2CFD6" Focusable="False" Command="Slider.IncreaseLarge">
+       <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="{TemplateBinding Background}" CornerRadius="3" Height="5"/></ControlTemplate></RepeatButton.Template>
+      </RepeatButton></Track.IncreaseRepeatButton>
+     </Track>
+    </Grid>
+    <ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".48"/></Trigger></ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style TargetType="ComboBox"><Setter Property="Padding" Value="8,6"/><Setter Property="Margin" Value="0,5,0,0"/></Style>
+  <Style x:Key="Choices" TargetType="ListBox">
+   <Setter Property="Background" Value="#EFF2F5"/><Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="Padding" Value="4"/><Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+   <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></Setter.Value></Setter>
+   <Setter Property="ItemContainerStyle"><Setter.Value><Style TargetType="ListBoxItem">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+     <Border x:Name="Chip" Padding="4,9" CornerRadius="8" Background="Transparent"><ContentPresenter HorizontalAlignment="Center"/></Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chip" Property="Background" Value="#DFE6EB"/></Trigger>
+      <Trigger Property="IsSelected" Value="True"><Setter TargetName="Chip" Property="Background" Value="#16382F"/><Setter Property="Foreground" Value="White"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chip" Property="BorderBrush" Value="DodgerBlue"/><Setter TargetName="Chip" Property="BorderThickness" Value="1"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+   </Style></Setter.Value></Setter>
+  </Style>
  </Window.Resources>
  <DockPanel>
-  <Border DockPanel.Dock="Top" Background="#0D1015" Padding="24,18">
+  <Border DockPanel.Dock="Top" Background="#111820" Padding="24,12">
    <StackPanel>
-    <DockPanel><TextBox x:Name="Search" DockPanel.Dock="Right" Width="205" Padding="10,6" VerticalAlignment="Center" AutomationProperties.Name="Search settings" ToolTip="Search settings (Ctrl+F)" TextChanged="Filter"/><TextBlock Text="Search" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="White"/><TextBlock Text="OpenNotch" FontSize="25" FontWeight="SemiBold" Foreground="White"/></DockPanel>
+    <DockPanel><TextBox x:Name="Search" DockPanel.Dock="Right" Width="205" Background="#24303C" Foreground="White" CaretBrush="White" BorderBrush="#46515B" Padding="10,6" VerticalAlignment="Center" AutomationProperties.Name="Search settings" ToolTip="Search settings (Ctrl+F)" TextChanged="Filter"/><TextBlock Text="Search" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="White"/><Border DockPanel.Dock="Left" Background="#75F1C6" CornerRadius="10" Width="34" Height="34" Margin="0,0,10,0"><Path Data="M0,0 H22 Q19,0 19,3 V6 Q19,11 14,11 H8 Q3,11 3,6 V3 Q3,0 0,0 Z" Fill="#12222A" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><TextBlock Text="OpenNotch" VerticalAlignment="Center" FontSize="22" FontWeight="SemiBold" Foreground="White"/></DockPanel>
     <TextBlock x:Name="Hint" Margin="0,4,0,0" Foreground="#74F1C4" FontSize="13" TextWrapping="Wrap"/>
    </StackPanel>
   </Border>
@@ -42,10 +93,11 @@
     <TabControl.Template>
      <ControlTemplate TargetType="TabControl">
       <Grid>
-       <Grid.ColumnDefinitions><ColumnDefinition Width="156"/><ColumnDefinition/></Grid.ColumnDefinitions>
+       <Grid.ColumnDefinitions><ColumnDefinition Width="165"/><ColumnDefinition/></Grid.ColumnDefinitions>
        <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" Margin="0,0,12,0"/>
        <Border Grid.Column="1" Background="White" CornerRadius="14" Padding="16,14,6,8">
         <DockPanel>
+         <TextBlock DockPanel.Dock="Top" Text="SETTINGS" Margin="5,0,0,2" FontSize="11" Foreground="#516578" FontWeight="SemiBold"/>
          <TextBlock DockPanel.Dock="Top" Text="{Binding SelectedItem.Header, RelativeSource={RelativeSource TemplatedParent}}" Margin="4,0,0,8" FontWeight="SemiBold" FontSize="22"/>
          <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
           <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
@@ -60,9 +112,17 @@
       <Setter Property="Template">
        <Setter.Value><ControlTemplate TargetType="TabItem">
         <Border x:Name="Choice" Padding="14,11" Margin="1,2" CornerRadius="8" Background="Transparent">
-         <ContentPresenter ContentSource="Header" HorizontalAlignment="Left"/>
+         <StackPanel Orientation="Horizontal">
+          <TextBlock x:Name="NavIcon" FontFamily="Segoe MDL2 Assets" Text="&#xE768;" Foreground="#324958" Width="27" VerticalAlignment="Center"/>
+          <ContentPresenter ContentSource="Header" HorizontalAlignment="Left"/>
+         </StackPanel>
         </Border>
         <ControlTemplate.Triggers>
+         <Trigger Property="Header" Value="Appearance"><Setter TargetName="NavIcon" Property="Text" Value="&#xE790;"/></Trigger>
+         <Trigger Property="Header" Value="Island"><Setter TargetName="NavIcon" Property="Text" Value="&#xE7F4;"/></Trigger>
+         <Trigger Property="Header" Value="Taskbar"><Setter TargetName="NavIcon" Property="Text" Value="&#xE8A9;"/></Trigger>
+         <Trigger Property="Header" Value="Accessibility"><Setter TargetName="NavIcon" Property="Text" Value="&#xE776;"/></Trigger>
+         <Trigger Property="Header" Value="System"><Setter TargetName="NavIcon" Property="Text" Value="&#xE713;"/></Trigger>
          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Choice" Property="TextElement.FontWeight" Value="SemiBold"/><Setter TargetName="Choice" Property="Background" Value="#C9F5E9"/></Trigger>
          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Choice" Property="Background" Value="#D7E6EC"/></Trigger>
         </ControlTemplate.Triggers>
@@ -104,23 +164,28 @@
     </Border>
     </StackPanel></TabItem>
     <TabItem Header="Appearance" x:Name="AppearanceTab" Tag="material glass acrylic solid blur gpu live window source accent theme size corners scale progress wave art tint music compact layout shallow"><StackPanel Margin="4,0,6,12">
-     <local:MaterialPreview x:Name="SampleMaterial" Height="110" Stretch="Uniform" AutomationProperties.Name="Synthetic material preview" ToolTip="Move over the sample to animate it"/>
+     <local:MaterialPreview x:Name="SampleMaterial" Height="164" Stretch="Uniform" AutomationProperties.Name="Synthetic material preview" ToolTip="Move over the sample to animate it"/>
      <TextBlock Text="Surface" Style="{StaticResource Section}"/>
-     <ComboBox x:Name="SurfaceChoice" AutomationProperties.Name="Requested surface" SelectionChanged="Change"/>
+     <ListBox x:Name="SurfaceChoice" Style="{StaticResource Choices}" AutomationProperties.Name="Requested surface" SelectionChanged="Change"/>
      <DockPanel Margin="0,9,0,0"><TextBlock Text="Blur and frost"/><TextBlock HorizontalAlignment="Right" Text="{Binding ElementName=Frost, Path=Value, StringFormat={}{0:0}%}"/></DockPanel>
      <Slider x:Name="Frost" AutomationProperties.Name="Blur and frost" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="Change"/>
      <TextBlock x:Name="ActiveMaterial" Margin="0,6" FontWeight="SemiBold" Foreground="#17634F" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-     <TextBlock Text="Hover to move the sample. On native Acrylic, the slider adjusts tint." TextWrapping="Wrap" FontSize="12" Foreground="#49556B"/>
+     <TextBlock Text="Try the sample player above. Hover to move the backdrop. Acrylic adjusts tint." TextWrapping="Wrap" FontSize="12" Foreground="#49556B"/>
      <StackPanel x:Name="GlassOptions">
-      <TextBlock Text="LIVE GLASS  ·  EXPERIMENTAL" Style="{StaticResource Section}"/>
-      <TextBlock Text="Allow capture of one window for this session. Keep it in front and behind the entire island or bar. A recording border may appear. Frames stay in memory." FontSize="12" TextWrapping="Wrap"/>
+      <TextBlock Text="LIQUID GLASS" Style="{StaticResource Section}"/>
+      <TextBlock Text="Sample the island display for this session, including desktop and apps. Only the areas under OpenNotch are processed. Frames stay in memory. Windows may show a recording border and omit overlays from screen sharing." FontSize="12" TextWrapping="Wrap"/>
+      <WrapPanel Margin="0,10,0,10">
+       <Button x:Name="DesktopGlass" Click="AllowDesktop" Content="Allow desktop Glass" Background="#A0EFDB"/>
+       <Button x:Name="StopGlass" Content="Stop capture" Click="StopCapture" Margin="8,0,0,0"/>
+      </WrapPanel>
+      <TextBlock Text="Or sample one window only while it is in front and covers the overlay." FontSize="12" TextWrapping="Wrap"/>
       <DockPanel Margin="0,6,0,0">
        <Button Content="List windows" Click="ListWindows" DockPanel.Dock="Left" Margin="0,0,6,0"/>
        <ComboBox Margin="0" x:Name="SourceWindow" DisplayMemberPath="Title" AutomationProperties.Name="Window for live Glass" SelectionChanged="SelectedSource"/>
       </DockPanel>
       <WrapPanel Margin="0,6,0,10">
-       <Button x:Name="AllowGlass" Content="Allow live capture" IsEnabled="False" Background="#C9F5E9" Click="Allow"/>
-       <Button x:Name="StopGlass" Content="Stop capture" Click="StopCapture" Margin="6,0,0,0"/>
+       <Button x:Name="AllowGlass" Content="Allow window Glass" IsEnabled="False" Background="#C9F5E9" Click="Allow"/>
+
       </WrapPanel>
      </StackPanel>
      <TextBlock Text="Accent" FontWeight="SemiBold" Margin="0,10,0,0"/>
@@ -150,23 +215,23 @@
     <Slider x:Name="Inset" Minimum="0" Maximum="120" IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="5" AutomationProperties.Name="Top inset" ValueChanged="Change" Margin="0,5,0,10"/>
     <DockPanel Margin="0,0,0,4">
      <TextBlock Text="Fullscreen apps" Width="145" VerticalAlignment="Center"/>
-     <ComboBox x:Name="Policy" AutomationProperties.Name="Fullscreen behavior" SelectionChanged="Change"/>
+     <ListBox Style="{StaticResource Choices}" x:Name="Policy" AutomationProperties.Name="Fullscreen behavior" SelectionChanged="Change"/>
     </DockPanel>
     <StackPanel ToggleButton.Checked="Change" ToggleButton.Unchecked="Change">
-     <CheckBox x:Name="Hover" Content="Expand on hover"/>
+     <CheckBox x:Name="Hover" Click="Change" Content="Expand on hover"/>
      <DockPanel><TextBlock Text="Hover delay" Width="145" VerticalAlignment="Center"/>
-      <ComboBox x:Name="Dwell" AutomationProperties.Name="Hover delay" SelectionChanged="Change" IsEnabled="{Binding IsChecked,ElementName=Hover}"/>
+      <ListBox Style="{StaticResource Choices}" x:Name="Dwell" AutomationProperties.Name="Hover delay" SelectionChanged="Change" IsEnabled="{Binding IsChecked,ElementName=Hover}"/>
      </DockPanel>
-     <CheckBox x:Name="Compact" Content="Keep player visible when paused"/>
+     <CheckBox x:Name="Compact" Click="Change" Content="Keep player visible when paused"/>
 
-     <CheckBox x:Name="Hidden" Content="Hide island"/>
+     <CheckBox x:Name="Hidden" Click="Change" Content="Hide island"/>
     </StackPanel>
     </StackPanel></TabItem>
     <TabItem Header="Taskbar" x:Name="TaskbarTab" Tag="replace replacement restore trial minimize liquid opening menus flyouts edge placement bottom left right floating displays screens contents visibility auto hide tray dock size motion thumbnails previews clock minimal music windows"><Grid Margin="4,0,6,0">
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="2*" MaxHeight="200"/><RowDefinition Height="3*"/></Grid.RowDefinitions>
      <StackPanel>
      <DockPanel>
-      <Button DockPanel.Dock="Right" Content="Simulate hover" Click="Sample" x:Name="HoverSample" Padding="9,5"/>
+      <Button DockPanel.Dock="Right" Content="Simulate hover" Click="Sample" x:Name="HoverSample" Margin="16,0,0,0" Padding="9,5"/>
 
       <CheckBox x:Name="EnableBar" Content="Enable desktop taskbar" Click="EnableClick" FontWeight="SemiBold" Foreground="#156650"/>
      </DockPanel>
@@ -177,19 +242,19 @@
      <CheckBox x:Name="ReplaceBar" Content="Replace Windows taskbar on OpenNotch displays (20-second trial)" Click="EnableClick" ToolTip="Hides the Windows taskbar and notification area until disabled or OpenNotch exits."/>
      <TextBlock Text="PLACEMENT AND DISPLAYS" Style="{StaticResource Section}"/>
      <DockPanel>
-      <ComboBox DockPanel.Dock="Left" Width="138" x:Name="Edge" AutomationProperties.Name="Taskbar edge" SelectionChanged="BarChange" Margin="0,0,18,0"/>
+      <ListBox Style="{StaticResource Choices}" DockPanel.Dock="Left" Width="252" x:Name="Edge" AutomationProperties.Name="Taskbar edge" SelectionChanged="BarChange" Margin="0,0,18,0"/>
       <CheckBox x:Name="Floating" Content="Floating bar" Checked="BarChange" Unchecked="BarChange"/>
      </DockPanel>
      <CheckBox x:Name="AllScreens" Content="Show on all displays" Checked="BarChange" Unchecked="BarChange"/>
      <TextBlock Text="Running apps" Margin="0,6,0,0"/>
-     <ComboBox x:Name="Scope" AutomationProperties.Name="Running apps" SelectionChanged="BarChange"/>
+     <ListBox Style="{StaticResource Choices}" x:Name="Scope" AutomationProperties.Name="Running apps" SelectionChanged="BarChange"/>
      <TextBlock Text="One bar follows the island display. Pins are shared. As Windows falls back to screen-local apps if unavailable." TextWrapping="Wrap" FontSize="12" Foreground="#49556B" Margin="0,6"/>
      <TextBlock Text="VISIBILITY AND CONTENTS" Style="{StaticResource Section}"/>
      <CheckBox x:Name="AutoHide" Content="Auto-hide until the pointer rests at the work-area edge" Checked="BarChange" Unchecked="BarChange"/>
-     <CheckBox x:Name="HideMax" Content="Hide under maximized windows" Checked="BarChange" Unchecked="BarChange"/>
+     <CheckBox x:Name="HideMax" Content="Hide over maximized windows until I reach the edge" Checked="BarChange" Unchecked="BarChange"/>
      <CheckBox x:Name="HideFull" Content="Hide under fullscreen apps" Checked="BarChange" Unchecked="BarChange"/>
      <TextBlock Text="Reveal and hide speed"/>
-     <ComboBox x:Name="Speed" AutomationProperties.Name="Reveal and hide speed" SelectionChanged="BarChange"/>
+     <ListBox Style="{StaticResource Choices}" x:Name="Speed" AutomationProperties.Name="Reveal and hide speed" SelectionChanged="BarChange"/>
      <CheckBox x:Name="Minimal" Content="Minimal layout with Start and apps only" Checked="BarChange" Unchecked="BarChange"/>
      <UniformGrid x:Name="Extras" Columns="2">
       <CheckBox x:Name="ShowMusic" Content="Music artwork" Checked="BarChange" Unchecked="BarChange"/>
@@ -218,9 +283,9 @@
     <TabItem Header="Accessibility" x:Name="AccessibilityTab" Tag="speed pacing fluid balanced quick battery saver text numbers digits tabular keyboard motion animation contrast"><StackPanel Margin="4,0,6,12">
      <TextBlock Text="MOTION" Style="{StaticResource Section}"/>
      <TextBlock Text="Island and menu speed"/>
-     <ComboBox x:Name="MotionSpeed" AutomationProperties.Name="Motion speed" SelectionChanged="Change"/>
+     <ListBox Style="{StaticResource Choices}" x:Name="MotionSpeed" AutomationProperties.Name="Motion speed" SelectionChanged="Change"/>
      <TextBlock Text="Frame pacing" Margin="0,10,0,0"/>
-     <ComboBox x:Name="Pacing" AutomationProperties.Name="Frame pacing" SelectionChanged="Change"/>
+     <ListBox Style="{StaticResource Choices}" x:Name="Pacing" AutomationProperties.Name="Frame pacing" SelectionChanged="Change"/>
      <TextBlock Text="Fluid follows the display. Balanced limits motion to 45 fps on battery. Power saver caps it at 30 fps. Bar hide speed is separate." TextWrapping="Wrap" Margin="0,6" FontSize="12" Foreground="#49556B"/>
      <CheckBox x:Name="Reduced" Content="Reduce motion" Checked="Change" Unchecked="Change"/>
      <TextBlock Text="Open and close instantly. OpenNotch also respects the Windows animation setting." TextWrapping="Wrap" Margin="0,3,0,9" FontSize="12" Foreground="#49556B"/>

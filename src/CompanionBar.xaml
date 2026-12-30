@@ -15,17 +15,17 @@
        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
       </Border>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#363D4C"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#32FFFFFF"/></Trigger>
        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="#74F1C4"/><Setter TargetName="Tile" Property="BorderThickness" Value="1"/></Trigger>
-       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Tile" Property="Background" Value="#475166"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Tile" Property="Background" Value="#4BFFFFFF"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
    </Setter>
   </Style>
  </Window.Resources>
- <Grid x:Name="Face" Background="#10131B">
-  <Path x:Name="Rim" Stroke="#4C5262" StrokeThickness="1.5" IsHitTestVisible="False"/>
+ <Grid x:Name="Face" Background="#09090B">
+  <Path x:Name="Rim" Stroke="#605D626D" StrokeThickness="1.2" IsHitTestVisible="False"/>
   <StackPanel x:Name="Row" VerticalAlignment="Center" HorizontalAlignment="Center" Orientation="Horizontal"/>
  </Grid>
 </Window>

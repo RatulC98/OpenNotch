@@ -23,9 +23,9 @@ internal sealed class LensEffect : ShaderEffect
             float dist=shape.z-length(outer)-min(max(q.x,q.y),0);
             float falloff=saturate(1-dist/shape.z);
             float2 dir=normalize(max(q-max(q.x,q.y)+shape.z,0));
-            float2 inward=dir*sign(p)+(uv-.5)*.68;
+            float2 inward=dir*sign(p)+(uv-.5)*.42;
             float2 offset=(.25+optical.x*2.4)/size;
-            float2 u=uv-inward*falloff*falloff*shape.w/size;
+            float2 u=uv-inward*(falloff*falloff*shape.w)/size;
             float3 c=tex2D(scene,u).rgb*.28;
             c+=tex2D(scene,u+offset).rgb*.18;
             c+=tex2D(scene,u-offset).rgb*.18;
@@ -34,7 +34,9 @@ internal sealed class LensEffect : ShaderEffect
             c+=tex2D(scene,u-offset).rgb*.18;
             float glint=saturate(1-dist*.52);
             float light=saturate(.4-dot(inward,float2(.38,.52)));
-            c=c*optical.y+float3(.025,.042,.08)+light*(glint*.39+falloff*.12);
+            float luma=dot(c,float3(.21,.72,.07));
+            c=lerp(luma.xxx,c,1.22)*(optical.y+.14*falloff);
+            c+=float3(.009,.012,.019)+light*(glint*.36+falloff*.055);
             return float4(c,1);
         }
         """;
@@ -79,9 +81,9 @@ internal sealed class LensEffect : ShaderEffect
     }
     internal void Configure(double width,double height,double radius,int blur,bool bend)
     {
-        double depth=Math.Min(19,Math.Min(width,height)*.225);
+        double depth=Math.Min(24,Math.Min(width,height)*.28);
         SetValue(ShapeProperty,new System.Windows.Media.Media3D.Point4D(Math.Max(1,width),Math.Max(1,height),radius,bend?depth:0));
-        SetValue(OpticalProperty,new Point(blur/100d,.50-blur*.0012));
+        SetValue(OpticalProperty,new Point(blur/100d,bend?.64-blur*.0021:.48-blur*.0012));
     }
 }
 internal static class NativeCall

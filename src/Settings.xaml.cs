@@ -116,6 +116,10 @@ internal partial class Settings : Window
         SourceWindow.ItemsSource=null;
         MaterialState();
     }
+    void AllowDesktop(object sender,RoutedEventArgs e)
+    {
+        app.Materials.SelectDisplay();MaterialState();
+    }
     void StopCapture(object sender,RoutedEventArgs e)=>app.Materials.Stop();
     void UpdatePreview()
     {
@@ -128,6 +132,7 @@ internal partial class Settings : Window
     void MaterialState()
     {
         ActiveMaterial.Text=app.Materials.Status+(SampleMaterial.Failed?" · Preview unavailable":"");
+        DesktopGlass.IsEnabled=!app.SafeMode;
         StopGlass.IsEnabled=app.Materials.Authorized;
         AllowGlass.IsEnabled=SourceWindow.SelectedItem is TaskEntry && !app.SafeMode;
     }

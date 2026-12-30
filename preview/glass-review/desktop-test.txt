@@ -1,0 +1,7 @@
+Requested Glass  ·  Active Glass  ·  WPF tier 2
+Live desktop · Stop in Appearance or the tray
+PASS  Desktop refraction reaches island and dock
+Focus changed = True, bar = Glass, Requested Glass  ·  Active Glass  ·  WPF tier 2
+Live desktop · Stop in Appearance or the tray
+PASS  Desktop Glass survives a focus change and resize
+PASS  Display capture released on lock

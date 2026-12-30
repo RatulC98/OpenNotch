@@ -53,7 +53,7 @@ internal sealed partial class App : Application
         bool occupied=neighbors.Length>0;
         foreach(var p in neighbors)p.Dispose();
         Options=Probe ? new(Inset:110,Hover:false,ReduceMotion:true) :
-            Preferences.Load(new(Offset:occupied?390:0));
+            Preferences.Load(new(Offset:occupied?390:0,Attached:true,Inset:6,Dwell:150));
         bool interrupted=!Probe && NativeTaskbar.Recover();
         bool recovery=!Probe && Recovery.Begin();
         if(!Probe && (interrupted || recovery || Store.Recovered)){

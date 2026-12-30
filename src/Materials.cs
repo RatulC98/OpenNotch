@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Windows.Graphics.Capture;
+using Screen=System.Windows.Forms.Screen;
 
 namespace OpenNotch;
 
@@ -52,7 +53,7 @@ internal sealed class LensLayer:Grid
     {
         lens??=new LensEffect();
         lens.Configure(width,height,Math.Max(5,Math.Min(radius,Math.Min(width,height)/2)),amount,glass);
-        blur.Radius=amount*.12;
+        blur.Radius=glass?amount*amount*.0011:amount*.14;
         Effect=lens;
         scene.Source=pixels;
         Visibility=Visibility.Visible;
@@ -73,13 +74,24 @@ internal sealed class SurfaceSkin
     readonly System.Windows.Shapes.Path? rim;
     readonly Brush? originalRim;
     readonly LensLayer layer=new(){Visibility=Visibility.Collapsed};
-    readonly Brush frost=new LinearGradientBrush(Color.FromArgb(119,32,42,58),Color.FromArgb(165,8,13,23),72);
-    readonly Brush highlight=new LinearGradientBrush(Color.FromArgb(185,243,249,255),Color.FromArgb(57,182,206,243),65);
+    readonly Brush frost=new LinearGradientBrush(Color.FromArgb(77,23,27,36),Color.FromArgb(129,7,9,14),72);
+    readonly Brush highlight=new LinearGradientBrush(new GradientStopCollection{
+        new(Color.FromArgb(187,255,255,255),0),new(Color.FromArgb(43,216,229,255),.38),
+        new(Color.FromArgb(38,227,238,255),.7),new(Color.FromArgb(150,245,248,255),1)},54);
     int accent=-1;
     bool applied;
     internal string Active {get;private set;}="Solid";
     internal double Radius=22;
     internal nint Handle=>new WindowInteropHelper(host).Handle;
+    [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(nint hwnd,uint affinity);
+    bool excluded;
+    internal bool Exclude(bool value)
+    {
+        if(value==excluded)return true;
+        if(Handle==0){excluded=false;return !value;}
+        if(!SetWindowDisplayAffinity(Handle,value?0x11u:0u))return false;
+        excluded=value;return true;
+    }
     internal bool Visible=>host.IsVisible && Handle!=0;
     WriteableBitmap? buffer;
     (Int32Rect Crop,double Radius,int Blur) last;
@@ -143,7 +155,23 @@ internal sealed class Materials
     bool suspended;
     long started;
     int previousWidth,previousHeight;
-    internal bool Authorized=>selected!=null;
+    [DllImport("user32.dll")] static extern nint MonitorFromPoint(System.Drawing.Point point,int flags);
+    nint monitor;
+    string? displayName;
+    Desktop.Rect displayRect;
+    internal bool Authorized=>selected!=null || monitor!=0;
+    internal void SelectDisplay()
+    {
+        Stop();
+        if(app.Options.Material!="Glass" || !OperatingSystem.IsWindowsVersionAtLeast(10,0,19041))return;
+        var screen=Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==app.Surface.Display)??Screen.PrimaryScreen!;
+        var b=screen.Bounds;
+        displayRect=new(){L=b.Left,T=b.Top,R=b.Right,B=b.Bottom};
+        displayName=screen.DeviceName;
+        monitor=MonitorFromPoint(b.Location,0);
+        if(monitor==0){Stop("Display unavailable");return;}
+        reason="";Refresh();
+    }
     internal bool Streaming=>frames!=null;
     internal event Action? Changed;
     internal string Status {get;private set;}="Solid";
@@ -171,7 +199,7 @@ internal sealed class Materials
     }
     internal void Stop(string message="")
     {
-        selected=null;reason=message;
+        monitor=0;displayName=null;selected=null;reason=message;
         ReleaseFrames();
         Refresh();
     }
@@ -183,6 +211,7 @@ internal sealed class Materials
     void ReleaseFrames()
     {
         clock.Stop();
+        foreach(var skin in skins)skin.Exclude(false);
         latest?.Dispose();latest=null;
         frames?.Dispose();frames=null;
     }
@@ -194,21 +223,24 @@ internal sealed class Materials
     internal void Refresh()
     {
         var p=app.Options;
-        if(p.Material!="Glass"){selected=null;reason="";}
+        if(p.Material!="Glass"){monitor=0;selected=null;reason="";}
         bool solid=p.Material=="Solid" || suspended;
         string restriction=solid?"":Restriction(SystemParameters.HighContrast,SystemParameters.IsRemoteSession,
             GetSystemPowerStatus(out var power) && power.Saver==1,
             app.State.Software||app.SafeMode||Tier==0,Transparency());
         if(restriction.Length!=0)solid=true;
         if(selected!=null && !BarTasks.Alive(selected)){selected=null;reason="Source closed";}
-        bool eligible=!solid && selected!=null && skins.Any(s=>s.Visible);
+        bool eligible=!solid && Authorized && skins.Any(s=>s.Visible);
         if(!eligible){
             ReleaseFrames();
-            if(solid && selected!=null){selected=null;reason="Select a window again";}
+            if(solid && Authorized){monitor=0;selected=null;reason="Choose a source again";}
         }
         foreach(var skin in skins)
             if(!eligible || !skin.Visible || skin.Active!="Glass")skin.Fallback(!solid&&skin.Visible,p.Blur);
         if(eligible){
+            if(monitor!=0 && skins.Any(s=>s.Visible && !s.Exclude(true))){
+                Stop("Cannot exclude the overlay from capture");return;
+            }
             if(!clock.IsEnabled)clock.Start();
             Frame();
         }else Report(restriction.Length>0?restriction:reason);
@@ -217,7 +249,7 @@ internal sealed class Materials
     {
         var active=skins.Where(s=>s.Visible).Select(s=>s.Active).Distinct().ToArray();
         string name=active.Length==0?"Hidden":string.Join(" + ",active);
-        if(detail.Length==0 && app.Options.Material=="Glass" && selected==null)detail="Choose a source window";
+        if(detail.Length==0 && app.Options.Material=="Glass" && !Authorized)detail="Allow desktop or window sampling for live refraction";
         if(detail.Length==0 && app.Options.Material=="Acrylic" && name=="Solid")detail="Native backdrop unavailable";
         string text=$"Requested {app.Options.Material}  ·  Active {name}  ·  WPF tier {Tier}"+
             (detail.Length>0?"\n"+detail:"");
@@ -228,12 +260,24 @@ internal sealed class Materials
     void Frame()
     {
         try{
-            if(selected is not {} src || !BarTasks.Alive(src) || frames?.Closed==true){Stop("Source closed");return;}
-            bool front=Desktop.GetForegroundWindow()==src.Handle;
-            if(!front || Acrylic.DwmGetWindowAttribute(src.Handle,9,out var rect,16)!=0 ||
-                !skins.Any(s=>s.Region(rect,out _))){
-                Pause(!front?"Activate the chosen window to resume":"Move the chosen window behind the island or bar");
-                return;
+            if(frames?.Closed==true){Stop("Source closed");return;}
+            bool desktop=monitor!=0;
+            nint source=monitor;
+            Desktop.Rect rect=displayRect;
+            if(desktop){
+                var s=Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==displayName);
+                if(s==null || app.Surface.Display!=displayName || MonitorFromPoint(s.Bounds.Location,0)!=monitor ||
+                    s.Bounds!=System.Drawing.Rectangle.FromLTRB(rect.L,rect.T,rect.R,rect.B)){
+                    Stop("Display changed · allow the new display to resume");return;
+                }
+            }else{
+                if(selected is not {} src || !BarTasks.Alive(src)){Stop("Source closed");return;}
+                source=src.Handle;
+                if(Desktop.GetForegroundWindow()!=source){Pause("Activate the chosen window to resume");return;}
+                if(Acrylic.DwmGetWindowAttribute(source,9,out rect,16)!=0 ||
+                    !skins.Any(s=>s.Region(rect,out _))){
+                    Pause("Move the chosen window behind the island or bar");return;
+                }
             }
             int w=rect.R-rect.L,h=rect.B-rect.T;
             if(frames!=null && (w!=previousWidth||h!=previousHeight)){
@@ -241,9 +285,9 @@ internal sealed class Materials
             }
             if(frames==null){
                 if(!GraphicsCaptureSession.IsSupported()){Stop("Window capture unavailable");return;}
-                clock.Interval=TimeSpan.FromMilliseconds(50);
+                clock.Interval=TimeSpan.FromMilliseconds(desktop && !app.Options.ReduceMotion && app.Options.Pacing!="Power saver"?24:50);
                 previousWidth=w;previousHeight=h;
-                frames=new WindowFrames(src.Handle);started=Environment.TickCount64;
+                frames=new WindowFrames(source,desktop);started=Environment.TickCount64;
             }
             foreach(var skin in skins)
                 if(skin.Active=="Glass" && !skin.Region(rect,out _))skin.Fallback(skin.Visible,app.Options.Blur);
@@ -254,13 +298,13 @@ internal sealed class Materials
                 if(Environment.TickCount64-started>3000)Stop("No frames received");
                 return;
             }
-            if(Desktop.GetForegroundWindow()!=src.Handle)return;
+            if(!desktop && Desktop.GetForegroundWindow()!=source)return;
             foreach(var skin in skins){
                 if(skin.Region(rect,out var crop))skin.Draw(frames,latest,crop,app.Options.Blur,frame!=null);
                 else skin.Fallback(skin.Visible,app.Options.Blur);
             }
-            Report("Live window · Stop in Appearance or from the tray");
-        }catch(Exception){Stop("Capture or graphics unavailable · select a window to retry");}
+            Report(desktop?"Live desktop · Stop in Appearance or the tray":"Live window · Stop in Appearance or from the tray");
+        }catch(Exception){Stop("Capture unavailable · choose a source to retry");}
     }
     void Pause(string detail)
     {
