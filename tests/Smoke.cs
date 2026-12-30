@@ -22,13 +22,39 @@ internal static class Smoke
         var h=NativeTaskbar.Windows().FirstOrDefault(w=>Screen.FromHandle(w).Primary && Desktop.IsWindowVisible(w));
         if(h==0)return 2;
         bool Wait(bool visible)=>System.Threading.SpinWait.SpinUntil(()=>Desktop.IsWindowVisible(h)==visible,4000);
+        NativeTaskbar.Recover();
+        var originalArea=screen.WorkingArea;
         var native=new NativeTaskbar();
+        native.Update([screen],true);
+        if(!Wait(false)){native.Stop();return 7;}
+        using(var command=Process.Start(Environment.ProcessPath!,"--restore-taskbar")!){
+            if(!command.WaitForExit(5000) || command.ExitCode!=0 || !Wait(true)){native.Stop();return 8;}
+        }
+        native.Stop();
+        native.Update([screen],true);
+        if(!Wait(false)){native.Stop();return 9;}
+        long start=Environment.TickCount64;
+        while(!Desktop.IsWindowVisible(h) && Environment.TickCount64-start<23000){
+            System.Threading.Thread.Sleep(350);native.Update([screen],true);
+            if(native.Failed)break;
+        }
+        native.Stop();
+        if(Environment.TickCount64-start is <18000 or >22500 || !Wait(true))return 10;
         native.Update([screen]);
         if(!Wait(false)){native.Stop();return 3;}
         bool atEdge=native.Area(screen).Bottom==screen.Bounds.Bottom;
         native.Stop();
         if(!Wait(true))return 4;
-        if(!atEdge)return 5;
+        if(!atEdge || Screen.PrimaryScreen!.WorkingArea!=originalArea)return 5;
+        native.Update([screen],true);
+        if(!Wait(false)){native.Stop();return 11;}
+        native.TerminateTestGuard();
+        native.Update([screen],true);
+        if(!native.Failed || !Wait(true)){native.Stop();return 12;}
+        native.Update([screen],true);
+        if(!Wait(false)){native.Stop();return 13;}
+        if(!System.Threading.SpinWait.SpinUntil(()=>Desktop.IsWindowVisible(h),7500)){native.Stop();return 14;}
+        native.Stop();
         native.Update([screen]);
         if(!Wait(false)){native.Stop();return 6;}
         // Deliberately exit without Stop. The outer harness checks recovery.
@@ -137,6 +163,11 @@ internal static class Smoke
         }
         File.WriteAllText(preferences,"""{"Schema":3,"Bar":{"Edge":"Left","Floating":true,"Clock":false}}""");
         var phase5=Preferences.Load(new());
+        new Preferences(BarEnabled:true,ReplaceTaskbar:true).Save();
+        Assert(!Preferences.Load(new()).ReplaceTaskbar,"Unconfirmed replacement never resumes");
+        new Preferences(BarEnabled:true,ReplaceTaskbar:true,TrialAccepted:true).Save();
+        Assert(Preferences.Load(new()).ReplaceTaskbar,"Confirmed replacement persists");
+        phase5.Save();
         Assert(!phase5.BarEnabled && phase5.Bar is {Edge:"Left",Floating:true,Clock:false,HideFull:true},"Phase 5 preview upgrades without enabling the companion");
         var phase6=phase5 with{BarEnabled=true,Pins=[Environment.ProcessPath!]};
         phase6.Save();
@@ -556,6 +587,33 @@ internal static class Smoke
                 await Task.Delay(90);Capture(settings,"bar-"+edgeName);
                 Assert((app.Options.Bar??new BarPreview()).Edge==edgeName && app.Options with{Bar=before.Bar}==before && screen.WorkingArea==area,
                     edgeName+" preview changes only sample preferences");
+            }
+            foreach(var edgeName in new[]{"Bottom","Left","Right"}){
+                var sample=new MinimizeSample(app,settings,edgeName);
+                sample.Show();await Task.Delay(90);
+                var stage=sample.Stage;
+                var focus=System.Windows.Input.Keyboard.FocusedElement;
+                app.Options=app.Options with{ReduceMotion=true};
+                stage.Animate(true);
+                Assert(stage.Progress==1 && !stage.Moving,"Reduced motion snaps "+edgeName);
+                stage.Animate(false);
+                app.Options=app.Options with{ReduceMotion=false};
+                stage.Grouped=true;
+                stage.Animate(false);stage.Stop();
+                foreach(var (step,value) in new[]{("open",0d),("mid",.48),("closed",1d)}){
+                    stage.Grouped=step!="open";stage.Progress=value;stage.InvalidateVisual();await Task.Delay(50);
+                    Capture(sample,"minimize-"+edgeName+"-"+step);
+                }
+                stage.Animate(false);await Task.Delay(130);
+                double position=stage.Progress;
+                stage.Animate(true);stage.MoveTarget();
+                Assert(stage.Progress==position,edgeName+" minimize reverses from painted geometry");
+                await Task.Delay(830);
+                Assert(stage.Progress==1 && stage.Offset==1 && !stage.Moving &&
+                    focus==System.Windows.Input.Keyboard.FocusedElement,edgeName+" grouped target moves and settles without focus changes");
+                stage.SetMissing(true);stage.Animate(false);
+                Assert(stage.Progress==0 && !stage.Moving,edgeName+" missing target restores immediately");
+                sample.Close();app.Options=app.Options with{ReduceMotion=before.ReduceMotion};
             }
             Assert(settings.Scene.ActualHeight>80 && settings.Scene.ActualHeight<=200,"Preview has visible bounds above the options");
             settings.AutoHide.IsChecked=true;

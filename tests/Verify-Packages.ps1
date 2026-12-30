@@ -4,7 +4,7 @@ $Packages=(Resolve-Path $Packages).Path
 $releaseRoot=(Resolve-Path $Release).Path
 $paths=Get-ChildItem -LiteralPath $releaseRoot -Recurse -File
 foreach($type in 'zip','msix'){
- $file=Join-Path $Packages "OpenNotch-0.8.1-win-x64.$type"
+ $file=Join-Path $Packages "OpenNotch-0.9.0-win-x64.$type"
  $name=[IO.Path]::GetFileName($file)
  $digest=(Get-FileHash $file).Hash
  if((Get-Content (Join-Path $Packages 'SHA256SUMS.txt')) -notcontains "$digest  $name"){throw "Mismatched checksum for $name"}
@@ -31,7 +31,7 @@ foreach($type in 'zip','msix'){
    $reader=[IO.StreamReader]::new($map['AppxManifest.xml'].Open())
    try{[xml]$manifest=$reader.ReadToEnd()}finally{$reader.Dispose()}
    if($manifest.Package.Applications.Application.Extensions.Extension.StartupTask.Enabled -ne 'false'){throw 'Startup must default off'}
-   if($manifest.Package.Identity.Version -ne '0.8.1.0'){throw 'Incorrect version'}
+   if($manifest.Package.Identity.Version -ne '0.9.0.0'){throw 'Incorrect version'}
   }
   "Verified $name, $($paths.Count) files and archive SHA-256"
  }finally{$archive.Dispose()}

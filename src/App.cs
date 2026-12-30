@@ -29,6 +29,7 @@ internal sealed partial class App : Application
     {
 
         if(args is ["--taskbar-guard"])return NativeTaskbar.Guard();
+        if(args is ["--restore-taskbar"])return NativeTaskbar.RequestRestore();
         bool probe=false;
 #if SMOKE
         if(args.Contains("--test-replacement"))return Smoke.Replacement();
@@ -53,7 +54,12 @@ internal sealed partial class App : Application
         foreach(var p in neighbors)p.Dispose();
         Options=Probe ? new(Inset:110,Hover:false,ReduceMotion:true) :
             Preferences.Load(new(Offset:occupied?390:0));
+        bool interrupted=!Probe && NativeTaskbar.Recover();
         bool recovery=!Probe && Recovery.Begin();
+        if(!Probe && (interrupted || recovery || Store.Recovered)){
+            Options=Options with{ReplaceTaskbar=false,TrialAccepted=false};
+            SavePreferences();
+        }
         if(recovery)Options=Options with{Monitor="",ReduceMotion=true,Hidden=false,Fullscreen="Show",Offset=0,Inset=8};
         Materials=new Materials(this);
         SafeMode=recovery;
@@ -126,6 +132,7 @@ internal sealed partial class App : Application
     internal void Apply(Preferences next)
     {
         Options=next.Valid();
+        if(!Options.BarEnabled || !Options.ReplaceTaskbar)Options=Options with{ReplaceTaskbar=false,TrialAccepted=false};
         if(!Probe){saveDelay.Stop();saveDelay.Start();}
         Surface.Refresh();Evaluate();Materials.Refresh();
         Changed?.Invoke();

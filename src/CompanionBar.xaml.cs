@@ -81,13 +81,13 @@ internal partial class CompanionBar : Window,IDisposable
     {
         if(disposed)return;
         if(!Motion.Enabled(app.Options) && (gain!=0 || spread!=0 || DockMoving))ResetDock();
-        bool changed=layout!=area || config!=p || primary!=main || groups.Length!=items.Length ||
+        bool changed=hasRestore!=app.Options.ReplaceTaskbar || layout!=area || config!=p || primary!=main || groups.Length!=items.Length ||
             groups.Where((g,i)=>g.Key!=items[i].Key||g.Pinned!=items[i].Pinned||!g.Windows.SequenceEqual(items[i].Windows)).Any();
         bool resume=blocked;
         blocked=suppressed;
         if(blocked){if(!resume){Dismiss(true);Finish(false);watch.Stop();}return;}
         // Keep an open chooser stable while unrelated apps change titles.
-        if(changed && !resume && layout==area && config==p && primary==main &&
+        if(changed && hasRestore==app.Options.ReplaceTaskbar && !resume && layout==area && config==p && primary==main &&
             (menu!=null || chooser!=null && chooser.Group.Windows.All(BarTasks.Alive)))return;
         if(changed || resume){
             Dismiss(true);ResetDock();
@@ -176,9 +176,13 @@ internal partial class CompanionBar : Window,IDisposable
         };
         menu=popup;watch.Start();popup.Show();
     }
-    internal void QuickActions(FrameworkElement anchor)=>OpenMenu(anchor,
-        [("Windows Start",()=>BarTasks.ShellKey(false)),("Playback and timer",app.OpenSettings),
-        ("Taskbar settings",Settings),("Disable companion",Disable)]);
+    internal void QuickActions(FrameworkElement anchor)
+    {
+        List<(string,Action)> actions=[("Windows Start",()=>BarTasks.ShellKey(false)),("Playback and timer",app.OpenSettings),
+            ("Taskbar settings",Settings),("Disable companion",Disable)];
+        if(app.Options.ReplaceTaskbar)actions.Insert(0,("Restore Windows taskbar and tray",app.RestoreTaskbar));
+        OpenMenu(anchor,actions);
+    }
     internal void Choose(TaskGroup g,FrameworkElement button,bool activate)
     {
         if(!IsVisible || g.Windows.Length==0 || !g.Windows.All(BarTasks.Alive))return;
@@ -240,12 +244,15 @@ internal partial class CompanionBar : Window,IDisposable
             Child=Text(group.Windows.Length.ToString())});
         return new(group.Label,grid,b=>ClickGroup(group,b),group);
     }
+    bool hasRestore;
     void Build()
     {
         foreach(string key in cycles.Keys.Where(k=>!groups.Any(g=>g.Key==k)).ToArray())cycles.Remove(key);
         updates.Clear();Row.Children.Clear();
         Row.Orientation=layout.Side?Orientation.Vertical:Orientation.Horizontal;
         var items=new List<Item>{new("Start",Glyph("\uE8A9"),_=>BarTasks.ShellKey(false))};
+        hasRestore=app.Options.ReplaceTaskbar;
+        if(hasRestore)items.Add(new("Restore Windows taskbar and tray",Glyph("\uE73F"),_=>app.RestoreTaskbar()));
         items.AddRange(groups.Select(TaskItem));
         if(!config.Minimal){
             if(config.Music){

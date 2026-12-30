@@ -157,9 +157,9 @@ internal partial class Settings : Window
         StartTimer.Content=app.State.Done?"Dismiss":app.Timer.Until!=null?"Pause":app.Timer.Paused>0?"Resume":"Start";
         UpdateTime();
         ReplaceBar.IsChecked=app.Options.ReplaceTaskbar;ReplaceBar.IsEnabled=app.Options.BarEnabled&&!app.SafeMode;
-        ReplaceHint.Text=app.Bars.ReplacementFailed?"Could not replace the Windows taskbar. Retrying…":
+        ReplaceHint.Text=app.ReplacementError??(
             app.Options.ReplaceTaskbar && app.Options.BarEnabled?"Windows tray hidden. Press Ctrl+Alt+N or reopen OpenNotch for settings.":
-            "OpenNotch sits alongside Windows unless replacement is enabled.";
+            "Try replacement for 20 seconds. Right-click Start to restore the Windows tray.");
         EnableBar.IsChecked=app.Options.BarEnabled;EnableBar.IsEnabled=!app.SafeMode;
         Hidden.IsChecked=app.Options.Hidden;Compact.IsChecked=app.Options.Compact;
         OffsetLabel.Text=$"{Offset.Value:+0;-0;0} DIP";InsetLabel.Text=$"{Inset.Value:0} DIP";
@@ -246,9 +246,17 @@ internal partial class Settings : Window
         HoverSample.Content=sampleHover?"End hover":"Simulate hover";
         RenderSample(app.Options.Bar??new());
     }
+    void PreviewMinimize(object sender,RoutedEventArgs e)
+    {
+        new MinimizeSample(app,this,app.Options.Bar?.Edge??"Bottom").ShowDialog();
+    }
     void EnableClick(object sender,RoutedEventArgs e)
     {
-        if(ready)app.Apply(app.Options with{BarEnabled=EnableBar.IsChecked==true,ReplaceTaskbar=ReplaceBar.IsChecked==true});
+        if(!ready)return;
+        if(sender==ReplaceBar){
+            if(ReplaceBar.IsChecked==true)app.TryReplacement(this);
+            else app.RestoreTaskbar();
+        }else app.Apply(app.Options with{BarEnabled=EnableBar.IsChecked==true});
     }
     void BarChange(object s,RoutedEventArgs e)
     {
@@ -287,7 +295,7 @@ internal partial class Settings : Window
     void Reset(object s,RoutedEventArgs e)
     {
         var p=app.Options;
-        if(TaskbarTab.IsSelected)app.Apply(p with{Bar=new(),LiquidOpening=true});
+        if(TaskbarTab.IsSelected)app.Apply(p with{Bar=new(),LiquidOpening=true,ReplaceTaskbar=false});
         else if(AccessibilityTab.IsSelected)app.Apply(p with{ReduceMotion=false,Tabular=true,MotionSpeed="Normal",Pacing="Balanced"});
         else if(IslandTab.IsSelected)app.Apply(p with{Monitor="",Offset=0,Inset=8,Hover=true,Dwell=180,Compact=false,Fullscreen="Hide",Hidden=false,Attached=false});
         else if(AppearanceTab.IsSelected)app.Apply(p with{Theme="Mint",Material="Solid",Blur=50,Scale=100,OpenScale=100,Corners=100,Shallow=false,Tinted=false,Wave=false});

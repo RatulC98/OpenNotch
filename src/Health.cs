@@ -71,7 +71,7 @@ internal sealed partial class App
     {
         saveDelay.Stop();
         if(Probe)return;
-        try{Options.Save();storageError=false;}
+        try{(Options.TrialAccepted?Options:Options with{ReplaceTaskbar=false}).Save();storageError=false;}
         catch(Exception e) when(e is IOException or UnauthorizedAccessException){
             if(!storageError)tray?.ShowBalloonTip(4000,"OpenNotch","Preferences could not be saved.",System.Windows.Forms.ToolTipIcon.Warning);
             storageError=true;
@@ -83,7 +83,7 @@ internal sealed partial class App
         string media=SafeMode?"recovery mode":State.Hidden?"suspended":Player?.Access??"starting";
         string audio=Sound?.Ready==true?"connected":"unavailable";
         string storage=storageError?"write failed":Store.Recovered?"loaded backup":"normal";
-        return $"OpenNotch 0.8.1  ·  {(Login.Packaged?"MSIX":"Portable")}  ·  x64\n"+
+        return $"OpenNotch 0.9.0  ·  {(Login.Packaged?"MSIX":"Portable")}  ·  x64\n"+
             $"Media: {media}   /   Audio: {audio}\n"+
             $"Preferences: {storage}   /   Shortcut: {(Surface.Shortcut?"ready":"unavailable")}\n"+
             $"Working set: {p.WorkingSet64/1048576d:0.0} MiB   /   Private: {p.PrivateMemorySize64/1048576d:0.0} MiB\n"+

@@ -9,7 +9,7 @@ public record Preferences(string Monitor = "", int Offset = 0, int Inset = 8,
     bool Attached=false, int Scale=100, int OpenScale=100, int Corners=100,
     bool Tabular=true, bool Shallow=false, bool Tinted=false, bool Wave=false, BarPreview? Bar=null,
     bool BarEnabled=false, string[]? Pins=null, string Material="Solid",int Blur=50,
-    string MotionSpeed="Normal",string Pacing="Balanced",int Dwell=180,bool LiquidOpening=true, bool ReplaceTaskbar=false)
+    string MotionSpeed="Normal",string Pacing="Balanced",int Dwell=180,bool LiquidOpening=true, bool ReplaceTaskbar=false, bool TrialAccepted=false)
 {
     public Preferences Valid() => this with {
         Fullscreen=Fullscreen is "Show" or "Slim"?Fullscreen:"Hide", Schema=6,
@@ -22,7 +22,11 @@ public record Preferences(string Monitor = "", int Offset = 0, int Inset = 8,
         Inset = Math.Clamp(Inset,0,120),
         Theme = Theme is "Iris" or "Amber" or "Contrast" ? Theme : "Mint"
     };
-    public static Preferences Load(Preferences fallback)=>Store.Load("preferences.json",fallback).Valid();
+    public static Preferences Load(Preferences fallback)
+    {
+        var p=Store.Load("preferences.json",fallback).Valid();
+        return p with{ReplaceTaskbar=p.BarEnabled && p.ReplaceTaskbar && p.TrialAccepted};
+    }
     public void Save()=>Store.Write("preferences.json",Valid());
 }
 public readonly record struct Box(int X,int Y,int Width,int Height,int Radius)

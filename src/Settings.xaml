@@ -162,7 +162,7 @@
      <CheckBox x:Name="Hidden" Content="Hide island"/>
     </StackPanel>
     </StackPanel></TabItem>
-    <TabItem Header="Taskbar" x:Name="TaskbarTab" Tag="liquid opening menus flyouts edge placement bottom left right floating displays screens contents visibility auto hide tray dock size motion thumbnails previews clock minimal music windows"><Grid Margin="4,0,6,0">
+    <TabItem Header="Taskbar" x:Name="TaskbarTab" Tag="replace replacement restore trial minimize liquid opening menus flyouts edge placement bottom left right floating displays screens contents visibility auto hide tray dock size motion thumbnails previews clock minimal music windows"><Grid Margin="4,0,6,0">
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="2*" MaxHeight="200"/><RowDefinition Height="3*"/></Grid.RowDefinitions>
      <StackPanel>
      <DockPanel>
@@ -174,7 +174,7 @@
      </StackPanel>
      <local:BarScene x:Name="Scene" Grid.Row="1" AutomationProperties.Name="Sample taskbar"/>
      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"><StackPanel>
-     <CheckBox x:Name="ReplaceBar" Content="Replace Windows taskbar on OpenNotch displays" Click="EnableClick" ToolTip="Hides the Windows taskbar and notification area until disabled or OpenNotch exits."/>
+     <CheckBox x:Name="ReplaceBar" Content="Replace Windows taskbar on OpenNotch displays (20-second trial)" Click="EnableClick" ToolTip="Hides the Windows taskbar and notification area until disabled or OpenNotch exits."/>
      <TextBlock Text="PLACEMENT AND DISPLAYS" Style="{StaticResource Section}"/>
      <DockPanel>
       <ComboBox DockPanel.Dock="Left" Width="138" x:Name="Edge" AutomationProperties.Name="Taskbar edge" SelectionChanged="BarChange" Margin="0,0,18,0"/>
@@ -203,6 +203,10 @@
      <TextBlock Text="System controls and clock appear on the primary display. Right-click a desktop app to pin it or close a window." TextWrapping="Wrap" FontSize="12" Foreground="#49556B"/>
      <TextBlock Text="APP PREVIEWS AND MOTION" Style="{StaticResource Section}"/>
      <CheckBox x:Name="Thumbnails" Content="Show a window thumbnail instead of a label" Checked="BarChange" Unchecked="BarChange"/>
+     <DockPanel Margin="0,5,0,7">
+      <Button Content="Try Liquid Minimize" DockPanel.Dock="Right" Click="PreviewMinimize"/>
+      <TextBlock Text="Sample window only. Windows handles other apps." VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" FontSize="12" Foreground="#49556B"/>
+     </DockPanel>
      <CheckBox x:Name="Liquid" Content="Liquid Opening for companion menus" Checked="Change" Unchecked="Change"/>
      <CheckBox x:Name="Dock" Content="Magnify nearby icons on hover" Checked="BarChange" Unchecked="BarChange"/>
      <DockPanel Margin="0,9,0,0"><TextBlock Text="Dock size"/><TextBlock HorizontalAlignment="Right" Text="{Binding ElementName=Magnify, Path=Value, StringFormat={}{0:0}%}"/></DockPanel>

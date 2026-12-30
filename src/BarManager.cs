@@ -66,7 +66,7 @@ internal sealed class BarManager
     readonly Dictionary<string,CompanionBar> bars=new();
     readonly Dictionary<string,ImageSource?> icons=new(StringComparer.OrdinalIgnoreCase);
     readonly NativeTaskbar native=new();
-    internal bool ReplacementFailed=>native.Failed;
+    internal bool ReplacementReady=>native.Ready;
     TaskEntry[] tasks=[];
     long next;
     internal ImageSource? Icon(string key)
@@ -120,6 +120,10 @@ internal sealed class BarManager
             bool suppressed=full?p.HideFull:max&&p.HideMax;
             bar.Update(layout,p,screen.Primary,BarTasks.Group(tasks,app.Options.Pins??[],id,BarTasks.All(p.Scope,screen.Primary)),suppressed);
         }
-        if(replace)native.Update(enabled);
+        if(replace){
+            if(app.Surface.Shortcut && !app.OtherReplacement())native.Update(enabled,!app.Options.TrialAccepted);
+            else{native.Stop();app.ReplacementLost();return;}
+            if(native.Failed)app.ReplacementLost();
+        }
     }
 }

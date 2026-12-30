@@ -80,6 +80,7 @@ internal sealed partial class App
             if(exiting)return;
             if(args.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.RemoteDisconnect or SessionSwitchReason.ConsoleDisconnect)locked=true;
             if(args.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.RemoteConnect or SessionSwitchReason.ConsoleConnect)locked=false;
+            if(locked && Options.ReplaceTaskbar && !Options.TrialAccepted)RestoreTaskbar();
             Materials.Suspend(locked);
             Evaluate();Surface.Refresh();
         });

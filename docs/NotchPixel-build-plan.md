@@ -125,6 +125,8 @@ Estimates assume one experienced Windows desktop engineer, an x64 test machine, 
 
 ### Phase 9 · Optional replacement and Liquid Minimize
 
+**0.9 pilot.** [Implementation, desktop checks and remaining release gates](../preview/phase9.md). Keep the replacement trial opt-in and Liquid Minimize confined to the sample until the exit criteria below are met.
+
 1. In an isolated Windows test account, verify work-area reservation, shell access, notification area, Start, system flyouts and keyboard reachability. Keep the companion mode available. Defer a custom Start menu, global shortcuts and Alt+Tab until their interactions can be validated independently.
 2. Require an explicit trial with timed rollback before persisting replacement. Record original bar state and owned changes before applying them. Provide an independent recovery path and a restore command. Restore only owned changes on cancellation, disable, exit, crash, Explorer restart, session end, upgrade or uninstall. Reconcile interrupted runs before showing the island. Avoid competing with another active replacement.
 3. Prototype Liquid Minimize on an app-owned sample window. Animate toward the matching icon and reverse on restore. Test grouped apps, moving targets and missing icons. Evaluate external windows separately with supported OS facilities. Preserve native behavior whenever reliable targeting, accessibility or cancellation cannot be guaranteed.
